@@ -1,0 +1,100 @@
+{
+    "NormalConfigs": [
+        {
+            "CallName": "普通僵尸",
+            "Type": "礼物",
+            "Message": "",
+            "Tip": "",
+            "Count": 100,
+            "Delay": 0.0
+        },
+        {
+            "CallName": "气球僵尸",
+            "Type": "礼物",
+            "Message": "ddddd",
+            "Tip": "",
+            "Count": 1,
+            "Delay": 0.0
+        },
+        {
+            "CallName": "橄榄球僵尸",
+            "Type": "礼物",
+            "Message": "",
+            "Tip": "",
+            "Count": 1,
+            "Delay": 0.0
+        },
+        {
+            "CallName": "巨人僵尸",
+            "Type": "礼物",
+            "Message": "",
+            "Tip": "",
+            "Count": 1,
+            "Delay": 0.0
+        },
+        {
+            "CallName": "冰车僵尸",
+            "Type": "礼物",
+            "Message": "",
+            "Tip": "",
+            "Count": 1,
+            "Delay": 0.0
+        },
+        {
+            "CallName": "僵王博士",
+            "Type": "礼物",
+            "Message": "",
+            "Tip": "",
+            "Count": 1,
+            "Delay": 0.0
+        },
+        {
+            "CallName": "豌豆射手",
+            "Type": "礼物",
+            "Message": "",
+            "Tip": "",
+            "Count": 10,
+            "Delay": 0.0
+        },
+        {
+            "CallName": "寒冰射手",
+            "Type": "礼物",
+            "Message": "",
+            "Tip": "",
+            "Count": 10,
+            "Delay": 0.0
+        },
+        {
+            "CallName": "樱桃炸弹",
+            "Type": "礼物",
+            "Message": "",
+            "Tip": "",
+            "Count": 1,
+            "Delay": 1.0
+        },
+        {
+            "CallName": "火爆辣椒",
+            "Type": "礼物",
+            "Message": "",
+            "Tip": "",
+            "Count": 1,
+            "Delay": 1.0
+        },
+        {
+            "CallName": "太阳花",
+            "Type": "礼物",
+            "Message": "",
+            "Tip": "",
+            "Count": 1,
+            "Delay": 0.0
+        },
+        {
+            "CallName": "坚果",
+            "Type": "礼物",
+            "Message": "",
+            "Tip": "",
+            "Count": 1,
+            "Delay": 0.0
+        }
+    ]
+}

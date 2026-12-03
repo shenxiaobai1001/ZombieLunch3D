@@ -4,6 +4,7 @@ namespace Game.CityMap
 {
     /// <summary>
     /// 地块布局上的建筑槽位：只规定 footprint，具体建筑类型运行时从 Catalog 随机抽取。
+    /// SlotSize 为 XY 平面占地（宽×高）。
     /// </summary>
     public sealed class CityBuildingSlot : MonoBehaviour
     {
@@ -16,7 +17,7 @@ namespace Game.CityMap
         [Tooltip("可选：覆盖随机，指定 Catalog 中的 TypeId；空则随机")]
         public string ForceTypeId;
 
-        /// <summary>槽位设计尺寸（本地），用于预览框与对齐。</summary>
-        public Vector3 SlotSize = Vector3.one;
+        /// <summary>槽位设计尺寸（XY）。</summary>
+        public Vector2 SlotSize = Vector2.one;
     }
 }

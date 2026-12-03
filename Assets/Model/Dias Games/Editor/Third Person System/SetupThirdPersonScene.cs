@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEditor;
 using Cinemachine;
 
@@ -145,7 +145,7 @@ namespace DiasGames.ThirdPersonSystem
             CinemachineStateDrivenCamera camera = FindObjectOfType<CinemachineStateDrivenCamera>();
             if (camera == null)
             {
-                camera = AssetDatabase.LoadAssetAtPath<CinemachineStateDrivenCamera>("Assets/Dias Games/Third Person System/Prefabs/Camera State Driven.prefab");
+                camera = AssetDatabase.LoadAssetAtPath<CinemachineStateDrivenCamera>("Assets/Model/Dias Games/Third Person System/Prefabs/Camera State Driven.prefab");
                 Object newCam = PrefabUtility.InstantiatePrefab(camera);
 
                 GameObject character = GameObject.FindGameObjectWithTag("Player");
@@ -190,7 +190,7 @@ namespace DiasGames.ThirdPersonSystem
             GameObject gameCanvas = GameObject.Find("UI");
             if (gameCanvas == null)
             {
-                gameCanvas = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Dias Games/Third Person System/Prefabs/UI.prefab");
+                gameCanvas = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Model/Dias Games/Third Person System/Prefabs/UI.prefab");
                 PrefabUtility.InstantiatePrefab(gameCanvas);
                 return true;
             }
@@ -203,7 +203,7 @@ namespace DiasGames.ThirdPersonSystem
             MobileInputController mobile = FindObjectOfType<MobileInputController>();
             if (mobile == null)
             {
-                mobile = AssetDatabase.LoadAssetAtPath<MobileInputController>("Assets/Dias Games/Third Person System/Prefabs/Mobile Input Canvas.prefab");
+                mobile = AssetDatabase.LoadAssetAtPath<MobileInputController>("Assets/Model/Dias Games/Third Person System/Prefabs/Mobile Input Canvas.prefab");
                 MobileInputController instantiated = PrefabUtility.InstantiatePrefab(mobile) as MobileInputController;
 
                 // Set character reference

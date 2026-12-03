@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEditor;
 using UnityEditor.Events;
 using System;
@@ -24,7 +24,7 @@ namespace DiasGames.ThirdPersonSystem
         protected float CharacterHeight = 1.8f;
 
         protected Animator m_Animator;
-        protected string m_AnimatorPath = "Assets/Dias Games/Third Person System/Animator/Third Person Animator.controller";
+        protected string m_AnimatorPath = "Assets/Model/Dias Games/Third Person System/Animator/Third Person Animator.controller";
         protected string m_HelpInstruction = "This window will help you to create your character. Start selecting your scene character";
 
         [MenuItem("Dias Games/Third Person System/Build Basic Character")]
@@ -106,14 +106,15 @@ namespace DiasGames.ThirdPersonSystem
         protected virtual void CreateCharacter()
         {
             BuildCharacter();
-            CreateRagdoll();
+            if (m_Animator != null && m_Animator.isHuman && m_Animator.avatar != null && m_Animator.avatar.isValid)
+                CreateRagdoll();
             Close();
         }
 
         public virtual void BuildCharacter()
         {
-            zeroFriction = AssetDatabase.LoadAssetAtPath<PhysicMaterial>("Assets/Dias Games/Third Person System/Physics Materials/ZeroFriction.physicMaterial");
-            groundFriction = AssetDatabase.LoadAssetAtPath<PhysicMaterial>("Assets/Dias Games/Third Person System/Physics Materials/GroundFriction.physicMaterial");
+            zeroFriction = AssetDatabase.LoadAssetAtPath<PhysicMaterial>("Assets/Model/Dias Games/Third Person System/Physics Materials/ZeroFriction.physicMaterial");
+            groundFriction = AssetDatabase.LoadAssetAtPath<PhysicMaterial>("Assets/Model/Dias Games/Third Person System/Physics Materials/GroundFriction.physicMaterial");
 
             #region Set Tag and Layer
 
@@ -130,7 +131,28 @@ namespace DiasGames.ThirdPersonSystem
             m_Animator.updateMode = AnimatorUpdateMode.AnimatePhysics;
             m_Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
+            if (m_Animator.avatar == null || !m_Animator.avatar.isValid || !m_Animator.isHuman)
+            {
+                Avatar foundAvatar = FindHumanoidAvatarOnCharacter(character);
+                if (foundAvatar != null)
+                    m_Animator.avatar = foundAvatar;
+            }
+
             m_Animator.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(m_AnimatorPath);
+
+            if (m_Animator.avatar == null || !m_Animator.avatar.isValid || !m_Animator.isHuman)
+            {
+                EditorUtility.DisplayDialog(
+                    "Humanoid Avatar Missing",
+                    "Character Animator has no valid Humanoid Avatar.\n\n" +
+                    "1) Select the character FBX (e.g. Assets/Model/daifu/DaiFu.fbx)\n" +
+                    "2) Rig → Animation Type = Humanoid → Apply\n" +
+                    "3) Configure → map bones (Hips/Head/arms/legs) → Done → Apply\n" +
+                    "4) On the scene character Animator, assign that Avatar\n" +
+                    "5) Run Build Character again",
+                    "OK");
+                return;
+            }
 
             #endregion
 
@@ -165,8 +187,13 @@ namespace DiasGames.ThirdPersonSystem
                 effectSource.transform.parent = character.transform;
                 effectSource.transform.localPosition = Vector3.zero;
 
-                // Create audio sources on character
-                AudioSource voice = Undo.AddComponent<AudioSource>(m_Animator.GetBoneTransform(HumanBodyBones.Head).gameObject);
+                Transform headBone = m_Animator.GetBoneTransform(HumanBodyBones.Head);
+                if (headBone == null)
+                    headBone = FindChildTransformByName(character.transform, "SKEL_Head");
+                if (headBone == null)
+                    headBone = character.transform;
+
+                AudioSource voice = Undo.AddComponent<AudioSource>(headBone.gameObject);
                 AudioSource effect = Undo.AddComponent<AudioSource>(effectSource);
 
                 SerializedObject audioManager = new SerializedObject(audio);
@@ -220,8 +247,8 @@ namespace DiasGames.ThirdPersonSystem
 
                 SerializedObject healthObj = new SerializedObject(m_Health);
 
-                AudioClip m_HurtClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Dias Games/Third Person System/Audio/male_hurt.wav");
-                AudioClip m_DeathClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Dias Games/Third Person System/Audio/male_death.wav");
+                AudioClip m_HurtClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Model/Dias Games/Third Person System/Audio/male_hurt.wav");
+                AudioClip m_DeathClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Model/Dias Games/Third Person System/Audio/male_death.wav");
 
                 healthObj.FindProperty("m_HurtClip").objectReferenceValue = m_HurtClip;
                 healthObj.FindProperty("m_DeathClip").objectReferenceValue = m_DeathClip;
@@ -284,7 +311,7 @@ namespace DiasGames.ThirdPersonSystem
                 m_Jump = Undo.AddComponent<DiasGames.ThirdPersonSystem.JumpAbility>(character);
                 m_Jump.AbilityPhysicMaterial = zeroFriction;
 
-                AudioClip jumpClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Dias Games/Third Person System/Audio/male_jump.wav");
+                AudioClip jumpClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Model/Dias Games/Third Person System/Audio/male_jump.wav");
                 CharacterAudioManager manager = character.GetComponent<CharacterAudioManager>();
                 if (manager != null)
                 {
@@ -398,8 +425,59 @@ namespace DiasGames.ThirdPersonSystem
         private void SetRagdollBoneValue(ScriptableWizard window, string fieldName, HumanBodyBones bone)
         {
             var field = window.GetType().GetField(fieldName);
-            field.SetValue(window, m_Animator.GetBoneTransform(bone));
-            m_Animator.GetBoneTransform(bone).gameObject.layer = 13;
+            Transform boneTransform = m_Animator != null ? m_Animator.GetBoneTransform(bone) : null;
+            if (boneTransform == null)
+                return;
+
+            field.SetValue(window, boneTransform);
+            boneTransform.gameObject.layer = 13;
+        }
+
+        private static Avatar FindHumanoidAvatarOnCharacter(GameObject character)
+        {
+            foreach (Animator childAnimator in character.GetComponentsInChildren<Animator>(true))
+            {
+                if (childAnimator.avatar != null && childAnimator.avatar.isValid && childAnimator.avatar.isHuman)
+                    return childAnimator.avatar;
+            }
+
+            foreach (SkinnedMeshRenderer skin in character.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (skin.sharedMesh == null)
+                    continue;
+
+                string assetPath = AssetDatabase.GetAssetPath(skin.sharedMesh);
+                if (string.IsNullOrEmpty(assetPath))
+                    continue;
+
+                UnityEngine.Object[] assets = AssetDatabase.LoadAllAssetsAtPath(assetPath);
+                for (int i = 0; i < assets.Length; i++)
+                {
+                    Avatar avatar = assets[i] as Avatar;
+                    if (avatar != null && avatar.isValid && avatar.isHuman)
+                        return avatar;
+                }
+            }
+
+            return null;
+        }
+
+        private static Transform FindChildTransformByName(Transform root, string name)
+        {
+            if (root == null)
+                return null;
+
+            if (root.name == name)
+                return root;
+
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform found = FindChildTransformByName(root.GetChild(i), name);
+                if (found != null)
+                    return found;
+            }
+
+            return null;
         }
     }
 }

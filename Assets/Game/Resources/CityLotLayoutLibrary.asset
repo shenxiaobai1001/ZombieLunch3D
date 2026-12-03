@@ -12,38 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a9df1e43da1ee8c409a5552e4ce4dea4, type: 3}
   m_Name: CityLotLayoutLibrary
   m_EditorClassIdentifier: 
-  Entries:
-  - LotSize: 0
-    LayoutPrefab: {fileID: 7387916241100698000, guid: fb3d463b36ab8cc43b651af2a898664d, type: 3}
-    Weight: 1
-  - LotSize: 1
-    LayoutPrefab: {fileID: 7518538581841557946, guid: 8ac915275402d6340878f54e089c5446, type: 3}
-    Weight: 1
-  - LotSize: 1
-    LayoutPrefab: {fileID: 2284574072722875893, guid: cb15e44705c0e4847a5c4ffbe6f5bfb1, type: 3}
-    Weight: 1
-  - LotSize: 2
-    LayoutPrefab: {fileID: 9131223168933813416, guid: 8519350c01835424291d2663239da96c, type: 3}
-    Weight: 1
-  - LotSize: 2
-    LayoutPrefab: {fileID: 8559142643759847556, guid: d6da59d7590024a43b66d96ff0dc82e9, type: 3}
-    Weight: 1
-  - LotSize: 3
-    LayoutPrefab: {fileID: 2732892095185423103, guid: bcde4f8d98af44b4bbec4631f971d9ab, type: 3}
-    Weight: 1
-  - LotSize: 3
-    LayoutPrefab: {fileID: 6653968855936299934, guid: f98da31941d183a439d76fd7b92d44d6, type: 3}
-    Weight: 0.8
-  - LotSize: 3
-    LayoutPrefab: {fileID: 8472034077184755206, guid: 2ccdf553fcc443f41a16d8af455b6b3e, type: 3}
-    Weight: 0.9
-  - LotSize: 3
-    LayoutPrefab: {fileID: 8355644648334089717, guid: 379658167e79b5d40b6c978787fb3ba9, type: 3}
-    Weight: 0.9
-  - LotSize: 3
-    LayoutPrefab: {fileID: 316204716765311964, guid: 841d8628f226a9d43b2bdd99e9d5c77f, type: 3}
-    Weight: 0.7
+  Entries: []
   Weight1x1: 1.2
   Weight2x1: 1
   Weight1x2: 1
   Weight2x2: 0.85
+  Weight3x1: 0.55
+  Weight1x3: 0.55

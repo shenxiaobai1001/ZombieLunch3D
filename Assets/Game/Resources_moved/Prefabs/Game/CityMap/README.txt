@@ -1,26 +1,26 @@
-City Map 占位 + 流式地块
-=======================
+City Map 2D（ScaleRefs 运行时地图）
+================================
 
-输出目录（已迁至此）：
+输出目录：
 Assets/Game/Resources_moved/Prefabs/Game/CityMap/
 
-比例尺：1 = 25m｜路宽 6m｜过道 3m（相对角色缩小一半）
-规则：地块之间隔马路；地块内过道；空位=开放设施。
+比例尺：Unit=25｜Road=12｜Corridor=3
+运行时：CityLotManager 实例化 ScaleRefs 作为地块/马路/建筑。
 
 子目录
 ------
-Pieces/      底板、马路、过道
-Buildings/   各 footprint 建筑类型
+ScaleRefs/   比例参考（=当前地图视觉源）
+  Lots/      Ref_LotPad_1x1…2x2、3x1、1x3
+  Buildings/ Ref_Building_B1x1…B2x2、B3x1、B1x3
+  Roads/     横/竖路、路口、走廊
+Buildings/   Catalog 变体（颜色/权重；填充时套 ScaleRefs 尺寸）
 Facilities/  开放设施
-Layouts/     地块槽位布局
-Demo/        示例
-Materials/   占位材质
 
 使用步骤
 --------
-1. 菜单 Game → City Map → Generate Placeholder Prefabs
-2. 菜单 Game → City Map → Create Lot Manager In Scene
-3. Player Tag=Player 后 Play
+1. Game → City Map → Generate Scale Reference Prefabs（可选重建）
+2. Game → City Map → Generate 2D Placeholder Prefabs（刷新 Catalog）
+3. 场景需有 CityLotManager（UseScaleRefPrefabs=true）后 Play
 
-建筑新类型放到 Buildings/B1x1 等对应目录，挂 CityBuildingVariant，
-再拖进 Assets/Game/Resources/CityBuildingCatalog.asset。
+新增地块：Lot3x1(99x25)、Lot1x3(25x99)
+新增建筑：B3x1(72x22)、B1x3(22x72)

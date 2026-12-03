@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
@@ -26,7 +26,7 @@ namespace DiasGames.ThirdPersonSystem.Shooter
         protected GUIStyle active;
         protected virtual void OnEnable()
         {
-            icon = (Texture2D)AssetDatabase.LoadAssetAtPath("Assets/Dias Games/Editor/GUI/tps_icon.psd", typeof(Texture2D));
+            icon = (Texture2D)AssetDatabase.LoadAssetAtPath("Assets/Model/Dias Games/Editor/GUI/tps_icon.psd", typeof(Texture2D));
             headerSkin = Resources.Load("HeaderSkin") as GUISkin;
             contentSkin = Resources.Load("ContentSkin") as GUISkin;
 

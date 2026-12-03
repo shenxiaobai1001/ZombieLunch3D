@@ -15,6 +15,8 @@ namespace Game.CityMap
         public List<CityBuildingVariant> Buildings2x1 = new List<CityBuildingVariant>();
         public List<CityBuildingVariant> Buildings1x2 = new List<CityBuildingVariant>();
         public List<CityBuildingVariant> Buildings2x2 = new List<CityBuildingVariant>();
+        public List<CityBuildingVariant> Buildings3x1 = new List<CityBuildingVariant>();
+        public List<CityBuildingVariant> Buildings1x3 = new List<CityBuildingVariant>();
         public List<CityBuildingVariant> OpenFacilities = new List<CityBuildingVariant>();
 
         public static CityBuildingCatalog Load()
@@ -31,6 +33,8 @@ namespace Game.CityMap
                 case CityBuildingFootprint.B2x1: return Buildings2x1;
                 case CityBuildingFootprint.B1x2: return Buildings1x2;
                 case CityBuildingFootprint.B2x2: return Buildings2x2;
+                case CityBuildingFootprint.B3x1: return Buildings3x1;
+                case CityBuildingFootprint.B1x3: return Buildings1x3;
                 default: return Buildings1x1;
             }
         }

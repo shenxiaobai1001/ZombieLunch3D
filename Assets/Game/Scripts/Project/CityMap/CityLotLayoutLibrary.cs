@@ -27,6 +27,8 @@ namespace Game.CityMap
         public float Weight2x1 = 1.0f;
         public float Weight1x2 = 1.0f;
         public float Weight2x2 = 0.8f;
+        public float Weight3x1 = 0.55f;
+        public float Weight1x3 = 0.55f;
 
         public static CityLotLayoutLibrary Load()
         {
@@ -41,6 +43,8 @@ namespace Game.CityMap
                 case CityLotSize.Lot2x1: return Weight2x1;
                 case CityLotSize.Lot1x2: return Weight1x2;
                 case CityLotSize.Lot2x2: return Weight2x2;
+                case CityLotSize.Lot3x1: return Weight3x1;
+                case CityLotSize.Lot1x3: return Weight1x3;
                 default: return 1f;
             }
         }

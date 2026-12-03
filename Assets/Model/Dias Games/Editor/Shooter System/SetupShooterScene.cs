@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEditor;
 using Cinemachine;
 
@@ -129,7 +129,7 @@ namespace DiasGames.ThirdPersonSystem.Shooter
             CinemachineStateDrivenCamera camera = FindObjectOfType<CinemachineStateDrivenCamera>();
             if (camera == null)
             {
-                camera = AssetDatabase.LoadAssetAtPath<CinemachineStateDrivenCamera>("Assets/Dias Games/Shooter/Demo Assets/Prefabs/Shooter Camera State Driven.prefab");
+                camera = AssetDatabase.LoadAssetAtPath<CinemachineStateDrivenCamera>("Assets/Model/Dias Games/Shooter/Demo Assets/Prefabs/Shooter Camera State Driven.prefab");
                 Object newCam = PrefabUtility.InstantiatePrefab(camera);
 
                 GameObject character = GameObject.FindGameObjectWithTag("Player");
@@ -168,7 +168,7 @@ namespace DiasGames.ThirdPersonSystem.Shooter
             GameObject impact = GameObject.Find("Impact Controller");
             if (impact == null)
             {
-                impact = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Dias Games/Shooter/Demo Assets/Prefabs/Impact Controller.prefab");
+                impact = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Model/Dias Games/Shooter/Demo Assets/Prefabs/Impact Controller.prefab");
                 PrefabUtility.InstantiatePrefab(impact);
                 return true;
             }
@@ -181,7 +181,7 @@ namespace DiasGames.ThirdPersonSystem.Shooter
             GameObject shooterCanvas = GameObject.Find("ShooterUI");
             if(shooterCanvas == null)
             {
-                shooterCanvas = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Dias Games/Shooter/Demo Assets/Prefabs/UI/ShooterUI.prefab");
+                shooterCanvas = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Model/Dias Games/Shooter/Demo Assets/Prefabs/UI/ShooterUI.prefab");
                 PrefabUtility.InstantiatePrefab(shooterCanvas);
                 return true;
             }

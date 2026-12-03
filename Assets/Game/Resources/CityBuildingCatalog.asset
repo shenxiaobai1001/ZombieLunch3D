@@ -30,6 +30,12 @@ MonoBehaviour:
   - {fileID: 7122727074163710406, guid: 3748ae7ec92f28d4297e713b03084486, type: 3}
   - {fileID: 6429468113892599356, guid: b3e4acb6f3fe97c43acacbf4b56f6abd, type: 3}
   - {fileID: 1196114335042197251, guid: e585e4aa7c687fb448339f9cfdbc470b, type: 3}
+  Buildings3x1:
+  - {fileID: 7796616811931021426, guid: 8b535f2abf8bec544ab7f7c09a28cf41, type: 3}
+  - {fileID: 5590407223102528168, guid: 0da7d35749aeef34890e6abb2bfc9674, type: 3}
+  Buildings1x3:
+  - {fileID: 9207820559707935293, guid: fad181d9b2b72e04cb551a82b033f7de, type: 3}
+  - {fileID: 1562486187744411629, guid: 4ae5ae030e0aa134bb05082f43bf0638, type: 3}
   OpenFacilities:
   - {fileID: 5423622579816262317, guid: 636adf380d646fe40afdcbfe054d417e, type: 3}
   - {fileID: 3449326666667715449, guid: 247a07ef7c6c5704ea41ac9f39be8bd1, type: 3}

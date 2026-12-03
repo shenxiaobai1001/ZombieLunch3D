@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEditor;
 
 namespace DiasGames.ThirdPersonSystem.Shooter
@@ -28,7 +28,7 @@ namespace DiasGames.ThirdPersonSystem.Shooter
         {
             base.OnEnable();
             label = "Shooter Character Builder";
-            m_AnimatorPath = "Assets/Dias Games/Shooter/Demo Assets/Animator/Shooter Animator.controller";
+            m_AnimatorPath = "Assets/Model/Dias Games/Shooter/Demo Assets/Animator/Shooter Animator.controller";
             m_HelpInstruction = "This window will help you to create a Third Person Shooter Character. Start selecting your scene character";
         }
 

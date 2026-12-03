@@ -45,16 +45,19 @@ public static class Loaded
             filename = $"{resourcePath}ScriptableObject/{url}";
         }
 
+        if (YooUpdateManager.MainPackage == null)
+        {
+            Debug.LogWarning($"[Loaded] MainPackage 未就绪，无法加载: {filename}");
+            return null;
+        }
+
         var handle = YooUpdateManager.MainPackage.LoadAssetSync<T>(filename/*.ToLower()*/);
 
         if (handle?.AssetObject != null)
-        {
             return handle.AssetObject as T;
-        }
-        else
-        {
-            return null;
-        }
+
+        Debug.LogWarning($"[Loaded] 资源未找到: {filename}");
+        return null;
     }
 
     /// <summary>

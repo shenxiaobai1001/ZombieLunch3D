@@ -15,5 +15,8 @@ namespace Game.CityMap
 
         [Range(0.01f, 10f)]
         public float Weight = 1f;
+
+        [Tooltip("2D 占位精灵颜色")]
+        public Color DisplayColor = Color.white;
     }
 }

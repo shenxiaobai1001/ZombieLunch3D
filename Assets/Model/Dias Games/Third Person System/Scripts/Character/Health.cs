@@ -135,6 +135,7 @@ namespace DiasGames.ThirdPersonSystem
                 ragdollRigidbodies[i].isKinematic = false;
                 ragdollRigidbodies[i].useGravity = true;
                 ragdollRigidbodies[i].velocity = vel;
+                SetRagdollCollidersEnabled(ragdollRigidbodies[i], true);
             }
         }
 
@@ -146,7 +147,20 @@ namespace DiasGames.ThirdPersonSystem
             ragdollRigidbodies[0].isKinematic = false;
 
             for (int i = 1; i < ragdollRigidbodies.Length; i++)
+            {
                 ragdollRigidbodies[i].isKinematic = true;
+                ragdollRigidbodies[i].velocity = Vector3.zero;
+                ragdollRigidbodies[i].angularVelocity = Vector3.zero;
+                // Bone colliders under scaled skeletons (e.g. x100) will otherwise shove the root through the floor.
+                SetRagdollCollidersEnabled(ragdollRigidbodies[i], false);
+            }
+        }
+
+        private static void SetRagdollCollidersEnabled(Rigidbody body, bool enabled)
+        {
+            Collider[] colliders = body.GetComponents<Collider>();
+            for (int i = 0; i < colliders.Length; i++)
+                colliders[i].enabled = enabled;
         }
     }
 }

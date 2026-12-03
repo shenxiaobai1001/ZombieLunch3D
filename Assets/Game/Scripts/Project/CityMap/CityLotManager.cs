@@ -1,11 +1,13 @@
 using System.Collections.Generic;
+using Game.Car;
+using Game.Player2D;
+using Game.Zombie;
 using UnityEngine;
 
 namespace Game.CityMap
 {
     /// <summary>
-    /// 地块管理器：随玩家移动灵活拼接多种地块（1x1/2x1/1x2/2x2），地块之间自动铺路。
-    /// 预生成：玩家在当前地块上朝某方向走过约 1/3 时，提前在该方向生成新地块。
+    /// 2D 地块管理器：XY 平面精灵地块/马路/建筑，随玩家流式生成。
     /// </summary>
     public sealed class CityLotManager : MonoBehaviour
     {
@@ -13,21 +15,27 @@ namespace Game.CityMap
         public Transform Player;
         public CityLotLayoutLibrary LayoutLibrary;
         public CityBuildingCatalog BuildingCatalog;
-        public Material LotPadMaterial;
-        public Material RoadMaterial;
+
+        [Header("开关")]
+        [Tooltip("是否开启城市流式生成（地块/马路/建筑）。玩家场景默认开启。")]
+        public bool EnableCityGeneration = true;
+        [Tooltip("若场景没有 Player2D / 正交跟随相机，启动时自动创建")]
+        public bool AutoBootstrap2DScene = true;
+
+        [Header("2D 外观")]
+        public Color LotPadColor = new Color(0.75f, 0.72f, 0.65f);
+        public Color RoadColor = new Color(0.22f, 0.22f, 0.24f);
+        public Color CorridorColor = new Color(0.95f, 0.85f, 0.35f);
+        [Tooltip("用地图 ScaleRefs 比例参考预制体实例化地块/马路/走廊（推荐）")]
+        public bool UseScaleRefPrefabs = true;
 
         [Header("生成")]
         public int WorldSeed = 12345;
-        [Tooltip("初始在玩家周围预填的格子半径")]
         public int InitialRadiusCells = 2;
-        [Tooltip("常态维持的缓冲半径（格子）")]
         public int KeepRadiusCells = 3;
-        [Tooltip("走过地块的多少比例时触发该方向预生成")]
         [Range(0.05f, 0.9f)]
         public float PregenFraction = 1f / 3f;
-        [Tooltip("预生成时沿运动方向多看几格")]
         public int PregenAheadCells = 2;
-        [Tooltip("超出此半径的地块卸载")]
         public int UnloadRadiusCells = 6;
 
         [Header("尺寸权重覆盖（小于 0 则用 Library）")]
@@ -35,6 +43,8 @@ namespace Game.CityMap
         public float OverrideWeight2x1 = -1f;
         public float OverrideWeight1x2 = -1f;
         public float OverrideWeight2x2 = -1f;
+        public float OverrideWeight3x1 = -1f;
+        public float OverrideWeight1x3 = -1f;
 
         readonly Dictionary<long, CityLotInstance> _cellToLot = new Dictionary<long, CityLotInstance>();
         readonly Dictionary<long, GameObject> _roads = new Dictionary<long, GameObject>();
@@ -45,37 +55,164 @@ namespace Game.CityMap
         Transform _lotsRoot;
         Transform _roadsRoot;
 
-        static long CellKey(int x, int z) => ((long)x << 32) ^ (uint)z;
-        static long RoadKey(int x, int z, bool east) => (((long)x << 32) ^ (uint)z) ^ (east ? 1L << 62 : 1L << 61);
+        static long CellKey(int x, int y) => ((long)x << 32) ^ (uint)y;
+        static long RoadKey(int x, int y, bool east) => (((long)x << 32) ^ (uint)y) ^ (east ? 1L << 62 : 1L << 61);
 
         void Awake()
         {
             if (LayoutLibrary == null) LayoutLibrary = CityLotLayoutLibrary.Load();
             if (BuildingCatalog == null) BuildingCatalog = CityBuildingCatalog.Load();
 
-            _lotsRoot = new GameObject("Lots").transform;
-            _lotsRoot.SetParent(transform, false);
-            _roadsRoot = new GameObject("Roads").transform;
-            _roadsRoot.SetParent(transform, false);
-
-            if (LotPadMaterial == null)
-                LotPadMaterial = CreateRuntimeMat(new Color(0.75f, 0.72f, 0.65f));
-            if (RoadMaterial == null)
-                RoadMaterial = CreateRuntimeMat(new Color(0.22f, 0.22f, 0.24f));
+            if (EnableCityGeneration)
+            {
+                _lotsRoot = new GameObject("Lots").transform;
+                _lotsRoot.SetParent(transform, false);
+                _roadsRoot = new GameObject("Roads").transform;
+                _roadsRoot.SetParent(transform, false);
+            }
         }
 
         void Start()
         {
+            if (AutoBootstrap2DScene)
+                Bootstrap2DRuntime();
+
             ResolvePlayer();
+            if (Player == null) return;
+
+            if (EnableCityGeneration)
+            {
+                BootstrapAroundPlayer();
+                PlacePlayerOnOpenRoad();
+            }
+
+            // 子弹参数管理器（速度/伤害/受击特效）
+            PlayerBulletManager.Ensure();
+
+            // 城市就绪后挂上海量僵尸管理器（开局散落马路）
+            var zombieMgr = ZombieManager.Ensure();
+            if (zombieMgr.Player == null)
+                zombieMgr.Player = Player;
+            if (zombieMgr.WorldCamera == null)
+                zombieMgr.WorldCamera = Camera.main;
+            _lastPlayerPos = Player.position;
+
+            // 开局在玩家附近马路放一辆车
             if (Player != null)
             {
-                _lastPlayerPos = Player.position;
-                BootstrapAroundPlayer();
+                if (Player.GetComponent<Player2DVehicle>() == null)
+                    Player.gameObject.AddComponent<Player2DVehicle>();
+                CarSpawner.SpawnNear(Player.position);
+            }
+        }
+
+        /// <summary>把玩家放到当前格子东北侧马路中央，避免出生在建筑碰撞里。</summary>
+        void PlacePlayerOnOpenRoad()
+        {
+            if (Player == null) return;
+
+            var cell = CityMapMetrics.WorldToCell(Player.position);
+            // 优先用 (0,0) 地块的东侧马路；没有则用路口估算位置
+            float road = CityMapMetrics.RoadWidth;
+            var origin = CityMapMetrics.CellOrigin(0, 0);
+            var lotSize = CityMapMetrics.LotWorldSize(1, 1);
+            var spawn = new Vector3(
+                origin.x + lotSize.x + road * 0.5f,
+                origin.y + lotSize.y * 0.5f,
+                0f);
+
+            // 若 (0,0) 是多格地块，改用地块实际东侧马路
+            if (_cellToLot.TryGetValue(CellKey(0, 0), out var lot) && lot != null)
+            {
+                var o = CityMapMetrics.CellOrigin(lot.GridX, lot.GridZ);
+                var s = CityMapMetrics.LotWorldSize(lot.CellsX, lot.CellsZ);
+                spawn = new Vector3(o.x + s.x + road * 0.5f, o.y + s.y * 0.5f, 0f);
+            }
+            else if (_cellToLot.TryGetValue(CellKey(cell.x, cell.y), out lot) && lot != null)
+            {
+                var o = CityMapMetrics.CellOrigin(lot.GridX, lot.GridZ);
+                var s = CityMapMetrics.LotWorldSize(lot.CellsX, lot.CellsZ);
+                spawn = new Vector3(o.x + s.x + road * 0.5f, o.y + s.y * 0.5f, 0f);
+            }
+
+            var rb = Player.GetComponent<Rigidbody2D>();
+            if (rb != null)
+            {
+                rb.velocity = Vector2.zero;
+                rb.position = spawn;
+            }
+            Player.position = spawn;
+        }
+
+        void Bootstrap2DRuntime()
+        {
+            // 禁用旧 3D 辅助
+            DisableByName("TopDownCameraController");
+            DisableByName("OcclusionLeanManager");
+            DisableByName("ShooterUI");
+            DisableByNameContains("DaiFu");
+            DisableByNameContains("WorkMan");
+            DisableByNameContains("Swat");
+
+            var player2d = Object.FindObjectOfType<Player2DController>();
+            if (player2d == null)
+            {
+                var go = Player2DFactory.Create(Vector3.zero, 1.4f);
+                player2d = go.GetComponent<Player2DController>();
+            }
+
+            Player = player2d.transform;
+
+            var cam = Camera.main;
+            if (cam == null)
+            {
+                var camGo = new GameObject("Main Camera");
+                cam = camGo.AddComponent<Camera>();
+                cam.tag = "MainCamera";
+                camGo.AddComponent<AudioListener>();
+            }
+
+            cam.orthographic = true;
+            cam.orthographicSize = 18f;
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 100f;
+            cam.useOcclusionCulling = false;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.12f, 0.13f, 0.15f);
+            cam.transform.rotation = Quaternion.identity;
+            cam.transform.position = new Vector3(Player.position.x, Player.position.y, -10f);
+
+            var brain = cam.GetComponent("CinemachineBrain") as Behaviour;
+            if (brain != null) brain.enabled = false;
+
+            var follow = cam.GetComponent<Camera2DFollow>();
+            if (follow == null) follow = cam.gameObject.AddComponent<Camera2DFollow>();
+            follow.Target = Player;
+            follow.OrthographicSize = 18f;
+            follow.CameraZ = -10f;
+        }
+
+        static void DisableByName(string name)
+        {
+            var go = GameObject.Find(name);
+            if (go != null) go.SetActive(false);
+        }
+
+        static void DisableByNameContains(string part)
+        {
+            var all = Object.FindObjectsOfType<Transform>();
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] != null && all[i].parent == null
+                    && all[i].name.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    all[i].gameObject.SetActive(false);
             }
         }
 
         void Update()
         {
+            if (!EnableCityGeneration) return;
+
             ResolvePlayer();
             if (Player == null) return;
 
@@ -97,20 +234,15 @@ namespace Game.CityMap
             var cell = CityMapMetrics.WorldToCell(Player.position);
             EnsureRectFilled(cell.x - InitialRadiusCells, cell.x + InitialRadiusCells,
                 cell.y - InitialRadiusCells, cell.y + InitialRadiusCells);
-            // 初始外围也铺一圈路，避免边缘缺路
-            EnsurePerimeterRoads(cell.x - InitialRadiusCells, cell.x + InitialRadiusCells,
-                cell.y - InitialRadiusCells, cell.y + InitialRadiusCells);
         }
 
         void UpdateStreaming(Vector3 pos, Vector3 delta)
         {
             var cell = CityMapMetrics.WorldToCell(pos);
 
-            // 常驻缓冲
             EnsureRectFilled(cell.x - KeepRadiusCells, cell.x + KeepRadiusCells,
                 cell.y - KeepRadiusCells, cell.y + KeepRadiusCells);
 
-            // 1/3 预生成
             var lot = FindLotAtWorld(pos);
             if (lot != null)
             {
@@ -128,12 +260,12 @@ namespace Game.CityMap
                     EnsureRectFilled(end - ahead, end, lot.GridZ - 1, lot.GridZ + lot.CellsZ);
                 }
 
-                if (delta.z > 0.01f && local.y >= PregenFraction)
+                if (delta.y > 0.01f && local.y >= PregenFraction)
                 {
                     int start = lot.GridZ + lot.CellsZ;
                     EnsureRectFilled(lot.GridX - 1, lot.GridX + lot.CellsX, start, start + ahead);
                 }
-                else if (delta.z < -0.01f && local.y <= 1f - PregenFraction)
+                else if (delta.y < -0.01f && local.y <= 1f - PregenFraction)
                 {
                     int end = lot.GridZ - 1;
                     EnsureRectFilled(lot.GridX - 1, lot.GridX + lot.CellsX, end - ahead, end);
@@ -141,15 +273,14 @@ namespace Game.CityMap
             }
             else
             {
-                // 人在路上：按位移方向预生成
-                if (Mathf.Abs(delta.x) > Mathf.Abs(delta.z))
+                if (Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
                 {
                     int dir = delta.x >= 0f ? 1 : -1;
                     EnsureRectFilled(cell.x + dir, cell.x + dir * (1 + PregenAheadCells), cell.y - 1, cell.y + 1);
                 }
-                else if (Mathf.Abs(delta.z) > 0.01f)
+                else if (Mathf.Abs(delta.y) > 0.01f)
                 {
-                    int dir = delta.z >= 0f ? 1 : -1;
+                    int dir = delta.y >= 0f ? 1 : -1;
                     EnsureRectFilled(cell.x - 1, cell.x + 1, cell.y + dir, cell.y + dir * (1 + PregenAheadCells));
                 }
             }
@@ -163,7 +294,6 @@ namespace Game.CityMap
             if (_cellToLot.TryGetValue(CellKey(cell.x, cell.y), out var lot) && lot != null)
                 return lot;
 
-            // 多格地块中心可能落在合并区域，再扫一遍
             for (int i = 0; i < _lots.Count; i++)
             {
                 if (_lots[i] != null && _lots[i].ContainsWorldPoint(world))
@@ -172,40 +302,38 @@ namespace Game.CityMap
             return null;
         }
 
-        void EnsureRectFilled(int minX, int maxX, int minZ, int maxZ)
+        void EnsureRectFilled(int minX, int maxX, int minY, int maxY)
         {
             if (minX > maxX) { int t = minX; minX = maxX; maxX = t; }
-            if (minZ > maxZ) { int t = minZ; minZ = maxZ; maxZ = t; }
+            if (minY > maxY) { int t = minY; minY = maxY; maxY = t; }
 
-            // 扫描空格子，尝试放下尽量多样的地块
-            for (int z = minZ; z <= maxZ; z++)
+            for (int y = minY; y <= maxY; y++)
             for (int x = minX; x <= maxX; x++)
             {
-                if (_cellToLot.ContainsKey(CellKey(x, z))) continue;
-                TryPlaceLotAt(x, z);
+                if (_cellToLot.ContainsKey(CellKey(x, y))) continue;
+                TryPlaceLotAt(x, y);
             }
         }
 
-        bool TryPlaceLotAt(int gx, int gz)
+        bool TryPlaceLotAt(int gx, int gy)
         {
-            if (_cellToLot.ContainsKey(CellKey(gx, gz))) return false;
+            if (_cellToLot.ContainsKey(CellKey(gx, gy))) return false;
 
-            var rng = RngForCell(gx, gz);
+            var rng = RngForCell(gx, gy);
             BuildSizeCandidates(rng);
 
             for (int i = 0; i < _sizeScratch.Count; i++)
             {
                 var size = _sizeScratch[i];
                 var cells = CityMapMetrics.LotCells(size);
-                if (!CanPlace(gx, gz, cells.x, cells.y)) continue;
-                SpawnLot(gx, gz, cells.x, cells.y, size, rng);
+                if (!CanPlace(gx, gy, cells.x, cells.y)) continue;
+                SpawnLot(gx, gy, cells.x, cells.y, size, rng);
                 return true;
             }
 
-            // 兜底 1x1
-            if (CanPlace(gx, gz, 1, 1))
+            if (CanPlace(gx, gy, 1, 1))
             {
-                SpawnLot(gx, gz, 1, 1, CityLotSize.Lot1x1, rng);
+                SpawnLot(gx, gy, 1, 1, CityLotSize.Lot1x1, rng);
                 return true;
             }
             return false;
@@ -214,8 +342,9 @@ namespace Game.CityMap
         void BuildSizeCandidates(System.Random rng)
         {
             _sizeScratch.Clear();
-            // 按 weight * random 排序，权重大更容易排前，但仍可能各种尺寸交错出现
-            var scored = new List<(CityLotSize size, float score)>(4);
+            var scored = new List<(CityLotSize size, float score)>(6);
+            scored.Add((CityLotSize.Lot3x1, SizeWeight(CityLotSize.Lot3x1) * (0.25f + (float)rng.NextDouble())));
+            scored.Add((CityLotSize.Lot1x3, SizeWeight(CityLotSize.Lot1x3) * (0.25f + (float)rng.NextDouble())));
             scored.Add((CityLotSize.Lot2x2, SizeWeight(CityLotSize.Lot2x2) * (0.25f + (float)rng.NextDouble())));
             scored.Add((CityLotSize.Lot2x1, SizeWeight(CityLotSize.Lot2x1) * (0.25f + (float)rng.NextDouble())));
             scored.Add((CityLotSize.Lot1x2, SizeWeight(CityLotSize.Lot1x2) * (0.25f + (float)rng.NextDouble())));
@@ -234,45 +363,35 @@ namespace Game.CityMap
                 case CityLotSize.Lot2x1: o = OverrideWeight2x1; break;
                 case CityLotSize.Lot1x2: o = OverrideWeight1x2; break;
                 case CityLotSize.Lot2x2: o = OverrideWeight2x2; break;
+                case CityLotSize.Lot3x1: o = OverrideWeight3x1; break;
+                case CityLotSize.Lot1x3: o = OverrideWeight1x3; break;
             }
             if (o >= 0f) return o;
             return LayoutLibrary != null ? LayoutLibrary.GetSizeWeight(size) : 1f;
         }
 
-        bool CanPlace(int gx, int gz, int w, int h)
+        bool CanPlace(int gx, int gy, int w, int h)
         {
-            for (int z = gz; z < gz + h; z++)
+            for (int y = gy; y < gy + h; y++)
             for (int x = gx; x < gx + w; x++)
             {
-                if (_cellToLot.ContainsKey(CellKey(x, z))) return false;
+                if (_cellToLot.ContainsKey(CellKey(x, y))) return false;
             }
             return true;
         }
 
-        void SpawnLot(int gx, int gz, int w, int h, CityLotSize size, System.Random rng)
+        void SpawnLot(int gx, int gy, int w, int h, CityLotSize size, System.Random rng)
         {
-            var center = CityMapMetrics.LotCenter(gx, gz, w, h);
-            GameObject root;
-
-            var layoutPrefab = LayoutLibrary != null ? LayoutLibrary.PickLayout(size, rng) : null;
-            if (layoutPrefab != null)
-            {
-                root = Instantiate(layoutPrefab, center, Quaternion.identity, _lotsRoot);
-                root.name = $"Lot_{size}_{gx}_{gz}";
-            }
-            else
-            {
-                root = BuildFallbackLot(size, center);
-                root.name = $"LotFallback_{size}_{gx}_{gz}";
-            }
-
+            var center = CityMapMetrics.LotCenter(gx, gy, w, h);
+            var root = BuildScaleRefLot(size, center, rng);
+            root.name = $"Lot_{size}_{gx}_{gy}";
             root.transform.position = center;
 
             var inst = root.GetComponent<CityLotInstance>();
             if (inst == null) inst = root.AddComponent<CityLotInstance>();
             inst.LotSize = size;
             inst.GridX = gx;
-            inst.GridZ = gz;
+            inst.GridZ = gy;
             inst.CellsX = w;
             inst.CellsZ = h;
 
@@ -280,150 +399,279 @@ namespace Game.CityMap
             if (filler != null)
             {
                 filler.Catalog = BuildingCatalog;
-                filler.Seed = Hash(WorldSeed, gx, gz, 11);
+                filler.Seed = Hash(WorldSeed, gx, gy, 11);
                 filler.FillOnAwake = false;
+                filler.UseScaleRefPrefabs = UseScaleRefPrefabs;
                 filler.Fill();
             }
 
-            // 先填建筑再整体缩放，避免槽位本地尺寸错乱
-            FitLayoutScale(root, w, h);
-            EnsureLotPadCollider(root, w, h);
-
-            for (int z = gz; z < gz + h; z++)
+            for (int y = gy; y < gy + h; y++)
             for (int x = gx; x < gx + w; x++)
-                _cellToLot[CellKey(x, z)] = inst;
+                _cellToLot[CellKey(x, y)] = inst;
 
             _lots.Add(inst);
-
-            // 该地块东/北侧马路（避免重复）
             SpawnOwnedRoads(inst);
-            // 若西/南侧尚无邻居，补外围路，保证可走
             SpawnMissingPerimeterRoads(inst);
         }
 
-        static void FitLayoutScale(GameObject root, int w, int h)
+        GameObject BuildScaleRefLot(CityLotSize size, Vector3 center, System.Random rng)
         {
-            // 旧布局按 w*U×h*U 做；流式打包多格地块为 w*U+(w-1)*R，这里统一缩放到世界尺寸
-            var target = CityMapMetrics.LotWorldSize(w, h);
-            float designX = w * CityMapMetrics.UnitMeters;
-            float designZ = h * CityMapMetrics.UnitMeters;
-            if (designX < 0.01f || designZ < 0.01f) return;
-            var s = root.transform.localScale;
-            root.transform.localScale = new Vector3(
-                s.x * (target.x / designX),
-                s.y,
-                s.z * (target.z / designZ));
-        }
-
-        GameObject BuildFallbackLot(CityLotSize size, Vector3 center)
-        {
-            var go = new GameObject("FallbackLot");
+            var go = new GameObject("ScaleRefLot");
             go.transform.SetParent(_lotsRoot, false);
             go.transform.position = center;
 
             var cells = CityMapMetrics.LotCells(size);
             var padSize = CityMapMetrics.LotWorldSize(cells.x, cells.y);
-            CreateGroundCube(go.transform, "LotPad", padSize, LotPadMaterial,
-                new Vector3(0f, padSize.y * 0.5f, 0f), CityBlockKind.LotPad);
+            GameObject pad = null;
 
-            // 简单中心槽
-            var slotGo = new GameObject("Slot_0");
-            slotGo.transform.SetParent(go.transform, false);
-            slotGo.transform.localPosition = new Vector3(0f, CityMapMetrics.LotPadHeight, 0f);
-            var slot = slotGo.AddComponent<CityBuildingSlot>();
-            slot.RequiredFootprint = size == CityLotSize.Lot2x2 ? CityBuildingFootprint.B2x2
-                : size == CityLotSize.Lot2x1 ? CityBuildingFootprint.B2x1
-                : size == CityLotSize.Lot1x2 ? CityBuildingFootprint.B1x2
-                : CityBuildingFootprint.B1x1;
-            slot.SlotSize = CityMapMetrics.BuildingSize(slot.RequiredFootprint);
+            if (UseScaleRefPrefabs)
+            {
+                pad = CityMapScaleRefs.InstantiateVisual(
+                    CityMapScaleRefs.GetLotPad(size),
+                    go.transform, Vector3.zero, false,
+                    padSize, LotPadColor,
+                    CityMapSorting.LayerGround, CityMapSorting.OrderLotPad,
+                    enableCollider: false);
+            }
+
+            if (pad == null)
+            {
+                pad = CityMapSpriteUtil.CreateSpriteQuad(
+                    go.transform, "LotPad", padSize, LotPadColor, Vector3.zero,
+                    CityMapSorting.LayerGround, CityMapSorting.OrderLotPad,
+                    worldSpace: false, addCollider: false);
+            }
+            else
+            {
+                pad.name = "LotPad";
+            }
+
+            var padMarker = pad.GetComponent<CityBlockMarker>();
+            if (padMarker == null) padMarker = pad.AddComponent<CityBlockMarker>();
+            padMarker.Kind = CityBlockKind.LotPad;
+            padMarker.LotSize = size;
+
+            AddProceduralSlots(go.transform, size, rng);
 
             var filler = go.AddComponent<CityLotFiller>();
             filler.Catalog = BuildingCatalog;
             filler.FillOnAwake = false;
+            filler.UseScaleRefPrefabs = UseScaleRefPrefabs;
             return go;
         }
 
-        void EnsureLotPadCollider(GameObject root, int w, int h)
+        void AddProceduralSlots(Transform root, CityLotSize size, System.Random rng)
         {
-            // 若布局底板没有碰撞，补一个贴地 BoxCollider
-            var markers = root.GetComponentsInChildren<CityBlockMarker>(true);
-            bool hasPadCollider = false;
-            for (int i = 0; i < markers.Length; i++)
+            float u = CityMapMetrics.UnitMeters;
+            float c = CityMapMetrics.CorridorWidth;
+
+            switch (size)
             {
-                if (markers[i].Kind != CityBlockKind.LotPad) continue;
-                var col = markers[i].GetComponent<Collider>();
-                if (col == null)
-                {
-                    var box = markers[i].gameObject.AddComponent<BoxCollider>();
-                    box.size = Vector3.one;
-                    box.center = Vector3.zero;
-                }
-                hasPadCollider = true;
+                case CityLotSize.Lot1x1:
+                    AddSlot(root, "Slot_0", CityBuildingFootprint.B1x1, false,
+                        CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x1), Vector3.zero);
+                    break;
+
+                case CityLotSize.Lot2x1:
+                    if (rng.NextDouble() < 0.5)
+                    {
+                        var b = CityMapMetrics.TwinBuildingSizeOn2x1();
+                        AddSlot(root, "Slot_L", CityBuildingFootprint.B1x1, false, b, new Vector3(-u * 0.5f, 0f, 0f));
+                        AddSlot(root, "Slot_R", CityBuildingFootprint.B1x1, false, b, new Vector3(u * 0.5f, 0f, 0f));
+                        AddCorridor(root, new Vector2(c, u - c), Vector3.zero);
+                    }
+                    else
+                    {
+                        AddSlot(root, "Slot_0", CityBuildingFootprint.B2x1, false,
+                            CityMapMetrics.BuildingSize(CityBuildingFootprint.B2x1), Vector3.zero);
+                    }
+                    break;
+
+                case CityLotSize.Lot1x2:
+                    if (rng.NextDouble() < 0.5)
+                    {
+                        var b = CityMapMetrics.TwinBuildingSizeOn1x2();
+                        AddSlot(root, "Slot_S", CityBuildingFootprint.B1x1, false, b, new Vector3(0f, -u * 0.5f, 0f));
+                        AddSlot(root, "Slot_N", CityBuildingFootprint.B1x1, false, b, new Vector3(0f, u * 0.5f, 0f));
+                        AddCorridor(root, new Vector2(u - c, c), Vector3.zero);
+                    }
+                    else
+                    {
+                        AddSlot(root, "Slot_0", CityBuildingFootprint.B1x2, false,
+                            CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x2), Vector3.zero);
+                    }
+                    break;
+
+                case CityLotSize.Lot3x1:
+                    if (rng.NextDouble() < 0.45)
+                    {
+                        AddSlot(root, "Slot_0", CityBuildingFootprint.B3x1, false,
+                            CityMapMetrics.BuildingSize(CityBuildingFootprint.B3x1), Vector3.zero);
+                    }
+                    else
+                    {
+                        var b = CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x1);
+                        AddSlot(root, "Slot_L", CityBuildingFootprint.B1x1, false, b, new Vector3(-u, 0f, 0f));
+                        AddSlot(root, "Slot_M", CityBuildingFootprint.B1x1, false, b, Vector3.zero);
+                        AddSlot(root, "Slot_R", CityBuildingFootprint.B1x1, false, b, new Vector3(u, 0f, 0f));
+                        AddCorridor(root, new Vector2(c, u - c), new Vector3(-u * 0.5f, 0f, 0f));
+                        AddCorridor(root, new Vector2(c, u - c), new Vector3(u * 0.5f, 0f, 0f));
+                    }
+                    break;
+
+                case CityLotSize.Lot1x3:
+                    if (rng.NextDouble() < 0.45)
+                    {
+                        AddSlot(root, "Slot_0", CityBuildingFootprint.B1x3, false,
+                            CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x3), Vector3.zero);
+                    }
+                    else
+                    {
+                        var b = CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x1);
+                        AddSlot(root, "Slot_S", CityBuildingFootprint.B1x1, false, b, new Vector3(0f, -u, 0f));
+                        AddSlot(root, "Slot_M", CityBuildingFootprint.B1x1, false, b, Vector3.zero);
+                        AddSlot(root, "Slot_N", CityBuildingFootprint.B1x1, false, b, new Vector3(0f, u, 0f));
+                        AddCorridor(root, new Vector2(u - c, c), new Vector3(0f, -u * 0.5f, 0f));
+                        AddCorridor(root, new Vector2(u - c, c), new Vector3(0f, u * 0.5f, 0f));
+                    }
+                    break;
+
+                case CityLotSize.Lot2x2:
+                default:
+                    Add2x2Slots(root, rng);
+                    break;
+            }
+        }
+
+        void Add2x2Slots(Transform root, System.Random rng)
+        {
+            float u = CityMapMetrics.UnitMeters;
+            float c = CityMapMetrics.CorridorWidth;
+            int mode = rng.Next(0, 5);
+            Vector3[] centers =
+            {
+                new Vector3(-u * 0.5f, -u * 0.5f, 0f),
+                new Vector3(u * 0.5f, -u * 0.5f, 0f),
+                new Vector3(-u * 0.5f, u * 0.5f, 0f),
+                new Vector3(u * 0.5f, u * 0.5f, 0f),
+            };
+            var cell = new Vector2(u - c, u - c);
+
+            switch (mode)
+            {
+                case 0: // four 1x1
+                    for (int i = 0; i < 4; i++)
+                        AddSlot(root, "Slot_" + i, CityBuildingFootprint.B1x1, false, cell, centers[i]);
+                    AddCorridor(root, new Vector2(u * 2f - c, c), Vector3.zero);
+                    AddCorridor(root, new Vector2(c, u * 2f - c), Vector3.zero);
+                    break;
+                case 1: // three + facility
+                    for (int i = 0; i < 4; i++)
+                        AddSlot(root, i == 3 ? "FacilitySlot" : "Slot_" + i,
+                            CityBuildingFootprint.B1x1, i == 3, cell, centers[i]);
+                    AddCorridor(root, new Vector2(u * 2f - c, c), Vector3.zero);
+                    AddCorridor(root, new Vector2(c, u * 2f - c), Vector3.zero);
+                    break;
+                case 2: // two 2x1
+                    AddSlot(root, "Slot_S", CityBuildingFootprint.B2x1, false,
+                        CityMapMetrics.BuildingSize(CityBuildingFootprint.B2x1), new Vector3(0f, -u * 0.5f, 0f));
+                    AddSlot(root, "Slot_N", CityBuildingFootprint.B2x1, false,
+                        CityMapMetrics.BuildingSize(CityBuildingFootprint.B2x1), new Vector3(0f, u * 0.5f, 0f));
+                    AddCorridor(root, new Vector2(u * 2f - c, c), Vector3.zero);
+                    break;
+                case 3: // two 1x2
+                    AddSlot(root, "Slot_W", CityBuildingFootprint.B1x2, false,
+                        CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x2), new Vector3(-u * 0.5f, 0f, 0f));
+                    AddSlot(root, "Slot_E", CityBuildingFootprint.B1x2, false,
+                        CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x2), new Vector3(u * 0.5f, 0f, 0f));
+                    AddCorridor(root, new Vector2(c, u * 2f - c), Vector3.zero);
+                    break;
+                default: // one large
+                    AddSlot(root, "Slot_0", CityBuildingFootprint.B2x2, false,
+                        CityMapMetrics.BuildingSize(CityBuildingFootprint.B2x2), Vector3.zero);
+                    break;
+            }
+        }
+
+        void AddSlot(Transform root, string name, CityBuildingFootprint footprint, bool facility, Vector2 slotSize, Vector3 localPos)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(root, false);
+            go.transform.localPosition = localPos;
+            var slot = go.AddComponent<CityBuildingSlot>();
+            slot.RequiredFootprint = footprint;
+            slot.IsOpenFacility = facility;
+            slot.SlotSize = slotSize;
+        }
+
+        void AddCorridor(Transform root, Vector2 size, Vector3 localPos)
+        {
+            GameObject go = null;
+            if (UseScaleRefPrefabs)
+            {
+                go = CityMapScaleRefs.InstantiateVisual(
+                    CityMapScaleRefs.GetCorridor(),
+                    root, localPos, false,
+                    size, CorridorColor,
+                    CityMapSorting.LayerCorridor, CityMapSorting.OrderCorridor,
+                    enableCollider: false);
             }
 
-            if (!hasPadCollider)
+            if (go == null)
             {
-                var size = CityMapMetrics.LotWorldSize(w, h);
-                var colGo = new GameObject("LotGroundCollider");
-                colGo.transform.SetParent(root.transform, false);
-                colGo.transform.localPosition = new Vector3(0f, size.y * 0.5f, 0f);
-                var box = colGo.AddComponent<BoxCollider>();
-                box.size = size;
+                go = CityMapSpriteUtil.CreateSpriteQuad(
+                    root, "Corridor", size, CorridorColor, localPos,
+                    CityMapSorting.LayerCorridor, CityMapSorting.OrderCorridor,
+                    worldSpace: false, addCollider: false);
             }
+            else go.name = "Corridor";
+
+            var marker = go.GetComponent<CityBlockMarker>();
+            if (marker == null) marker = go.AddComponent<CityBlockMarker>();
+            marker.Kind = CityBlockKind.Corridor;
         }
 
         void SpawnOwnedRoads(CityLotInstance lot)
         {
-            // 东侧竖向路：覆盖地块整个 Z 向，并延伸到与北路交汇
             float road = CityMapMetrics.RoadWidth;
             var lotSize = CityMapMetrics.LotWorldSize(lot.CellsX, lot.CellsZ);
             var origin = CityMapMetrics.CellOrigin(lot.GridX, lot.GridZ);
 
-            // East road (vertical strip)
-            int eastX = lot.GridX + lot.CellsX - 1;
-            for (int z = lot.GridZ; z < lot.GridZ + lot.CellsZ; z++)
-                EnsureRoadSegment(eastX, z, east: true, lengthCellsAlongEdge: 1);
-
-            // 额外：东侧整段连续马路（视觉合并）
+            // East
             {
                 long key = RoadKey(lot.GridX + lot.CellsX, lot.GridZ, true) ^ (1L << 60);
                 if (!_roads.ContainsKey(key))
                 {
                     float x = origin.x + lotSize.x + road * 0.5f;
-                    float z = origin.z + lotSize.z * 0.5f;
-                    var size = new Vector3(road, CityMapMetrics.RoadHeight, lotSize.z);
-                    _roads[key] = CreateRoad($"Road_E_{lot.GridX}_{lot.GridZ}", size, new Vector3(x, CityMapMetrics.RoadHeight * 0.5f, z));
+                    float y = origin.y + lotSize.y * 0.5f;
+                    _roads[key] = CreateRoad($"Road_E_{lot.GridX}_{lot.GridZ}",
+                        new Vector2(road, lotSize.y), new Vector3(x, y, 0f));
                 }
             }
 
-            // North road (horizontal strip)
+            // North
             {
                 long key = RoadKey(lot.GridX, lot.GridZ + lot.CellsZ, false) ^ (1L << 59);
                 if (!_roads.ContainsKey(key))
                 {
                     float x = origin.x + lotSize.x * 0.5f;
-                    float z = origin.z + lotSize.z + road * 0.5f;
-                    var size = new Vector3(lotSize.x, CityMapMetrics.RoadHeight, road);
-                    _roads[key] = CreateRoad($"Road_N_{lot.GridX}_{lot.GridZ}", size, new Vector3(x, CityMapMetrics.RoadHeight * 0.5f, z));
+                    float y = origin.y + lotSize.y + road * 0.5f;
+                    _roads[key] = CreateRoad($"Road_N_{lot.GridX}_{lot.GridZ}",
+                        new Vector2(lotSize.x, road), new Vector3(x, y, 0f));
                 }
             }
 
-            // NE corner crossing
+            // NE corner
             {
                 long key = RoadKey(lot.GridX + lot.CellsX, lot.GridZ + lot.CellsZ, true) ^ (1L << 58);
                 if (!_roads.ContainsKey(key))
                 {
                     float x = origin.x + lotSize.x + road * 0.5f;
-                    float z = origin.z + lotSize.z + road * 0.5f;
-                    var size = new Vector3(road, CityMapMetrics.RoadHeight, road);
-                    _roads[key] = CreateRoad($"Road_NE_{lot.GridX}_{lot.GridZ}", size, new Vector3(x, CityMapMetrics.RoadHeight * 0.5f, z));
+                    float y = origin.y + lotSize.y + road * 0.5f;
+                    _roads[key] = CreateRoad($"Road_NE_{lot.GridX}_{lot.GridZ}",
+                        new Vector2(road, road), new Vector3(x, y, 0f));
                 }
             }
-        }
-
-        void EnsureRoadSegment(int cellX, int cellZ, bool east, int lengthCellsAlongEdge)
-        {
-            // 保留接口；当前用整段 SpawnOwnedRoads 合并生成
         }
 
         void SpawnMissingPerimeterRoads(CityLotInstance lot)
@@ -432,11 +680,10 @@ namespace Game.CityMap
             var lotSize = CityMapMetrics.LotWorldSize(lot.CellsX, lot.CellsZ);
             var origin = CityMapMetrics.CellOrigin(lot.GridX, lot.GridZ);
 
-            // West：西侧无邻居地块时补路
             bool hasWest = false;
-            for (int z = lot.GridZ; z < lot.GridZ + lot.CellsZ; z++)
+            for (int y = lot.GridZ; y < lot.GridZ + lot.CellsZ; y++)
             {
-                if (_cellToLot.ContainsKey(CellKey(lot.GridX - 1, z))) { hasWest = true; break; }
+                if (_cellToLot.ContainsKey(CellKey(lot.GridX - 1, y))) { hasWest = true; break; }
             }
             if (!hasWest)
             {
@@ -444,13 +691,12 @@ namespace Game.CityMap
                 if (!_roads.ContainsKey(key))
                 {
                     float x = origin.x - road * 0.5f;
-                    float z = origin.z + lotSize.z * 0.5f;
-                    var size = new Vector3(road, CityMapMetrics.RoadHeight, lotSize.z);
-                    _roads[key] = CreateRoad($"Road_W_{lot.GridX}_{lot.GridZ}", size, new Vector3(x, CityMapMetrics.RoadHeight * 0.5f, z));
+                    float y = origin.y + lotSize.y * 0.5f;
+                    _roads[key] = CreateRoad($"Road_W_{lot.GridX}_{lot.GridZ}",
+                        new Vector2(road, lotSize.y), new Vector3(x, y, 0f));
                 }
             }
 
-            // South
             bool hasSouth = false;
             for (int x = lot.GridX; x < lot.GridX + lot.CellsX; x++)
             {
@@ -462,42 +708,38 @@ namespace Game.CityMap
                 if (!_roads.ContainsKey(key))
                 {
                     float x = origin.x + lotSize.x * 0.5f;
-                    float z = origin.z - road * 0.5f;
-                    var size = new Vector3(lotSize.x, CityMapMetrics.RoadHeight, road);
-                    _roads[key] = CreateRoad($"Road_S_{lot.GridX}_{lot.GridZ}", size, new Vector3(x, CityMapMetrics.RoadHeight * 0.5f, z));
+                    float y = origin.y - road * 0.5f;
+                    _roads[key] = CreateRoad($"Road_S_{lot.GridX}_{lot.GridZ}",
+                        new Vector2(lotSize.x, road), new Vector3(x, y, 0f));
                 }
             }
         }
 
-        void EnsurePerimeterRoads(int minX, int maxX, int minZ, int maxZ)
+        GameObject CreateRoad(string name, Vector2 size, Vector3 worldPos)
         {
-            // Bootstrap 后道路已由各 lot 自己补齐
-        }
+            GameObject go = null;
+            if (UseScaleRefPrefabs)
+            {
+                go = CityMapScaleRefs.InstantiateVisual(
+                    CityMapScaleRefs.GetRoadPrefab(size),
+                    _roadsRoot, worldPos, true,
+                    size, RoadColor,
+                    CityMapSorting.LayerRoad, CityMapSorting.OrderRoad,
+                    enableCollider: false);
+            }
 
-        GameObject CreateRoad(string name, Vector3 size, Vector3 worldPos)
-        {
-            return CreateGroundCube(_roadsRoot, name, size, RoadMaterial, worldPos, CityBlockKind.Road, worldSpace: true);
-        }
+            if (go == null)
+            {
+                go = CityMapSpriteUtil.CreateSpriteQuad(
+                    _roadsRoot, name, size, RoadColor, worldPos,
+                    CityMapSorting.LayerRoad, CityMapSorting.OrderRoad,
+                    worldSpace: true, addCollider: false);
+            }
 
-        static GameObject CreateGroundCube(Transform parent, string name, Vector3 size, Material mat, Vector3 pos,
-            CityBlockKind kind, bool worldSpace = false)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
-            go.transform.SetParent(parent, false);
-            if (worldSpace) go.transform.position = pos;
-            else go.transform.localPosition = pos;
-            go.transform.localScale = size;
-            var renderer = go.GetComponent<MeshRenderer>();
-            if (mat != null) renderer.sharedMaterial = mat;
-            // CreatePrimitive 自带 BoxCollider，保留作为地面碰撞
-            var box = go.GetComponent<BoxCollider>();
-            if (box == null) box = go.AddComponent<BoxCollider>();
-            box.size = Vector3.one;
-            box.center = Vector3.zero;
-
-            var marker = go.AddComponent<CityBlockMarker>();
-            marker.Kind = kind;
+            var marker = go.GetComponent<CityBlockMarker>();
+            if (marker == null) marker = go.AddComponent<CityBlockMarker>();
+            marker.Kind = CityBlockKind.Road;
             return go;
         }
 
@@ -513,21 +755,21 @@ namespace Game.CityMap
                 }
 
                 int cx = lot.GridX + lot.CellsX / 2;
-                int cz = lot.GridZ + lot.CellsZ / 2;
+                int cy = lot.GridZ + lot.CellsZ / 2;
                 if (Mathf.Abs(cx - playerCell.x) <= UnloadRadiusCells
-                    && Mathf.Abs(cz - playerCell.y) <= UnloadRadiusCells)
+                    && Mathf.Abs(cy - playerCell.y) <= UnloadRadiusCells)
                     continue;
 
-                for (int z = lot.GridZ; z < lot.GridZ + lot.CellsZ; z++)
+                for (int y = lot.GridZ; y < lot.GridZ + lot.CellsZ; y++)
                 for (int x = lot.GridX; x < lot.GridX + lot.CellsX; x++)
-                    _cellToLot.Remove(CellKey(x, z));
+                    _cellToLot.Remove(CellKey(x, y));
 
                 _lots.RemoveAt(i);
                 Destroy(lot.gameObject);
             }
         }
 
-        System.Random RngForCell(int gx, int gz) => new System.Random(Hash(WorldSeed, gx, gz, 7));
+        System.Random RngForCell(int gx, int gy) => new System.Random(Hash(WorldSeed, gx, gy, 7));
 
         static int Hash(int a, int b, int c, int d)
         {
@@ -542,12 +784,6 @@ namespace Game.CityMap
             }
         }
 
-        static Material CreateRuntimeMat(Color color)
-        {
-            var shader = Shader.Find("Standard") ?? Shader.Find("Diffuse");
-            return new Material(shader) { color = color };
-        }
-
 #if UNITY_EDITOR
         void OnDrawGizmosSelected()
         {
@@ -555,8 +791,8 @@ namespace Game.CityMap
             var cell = CityMapMetrics.WorldToCell(Player.position);
             Gizmos.color = Color.cyan;
             var origin = CityMapMetrics.CellOrigin(cell.x, cell.y);
-            Gizmos.DrawWireCube(origin + new Vector3(CityMapMetrics.UnitMeters, 1f, CityMapMetrics.UnitMeters) * 0.5f,
-                new Vector3(CityMapMetrics.UnitMeters, 2f, CityMapMetrics.UnitMeters));
+            Gizmos.DrawWireCube(origin + new Vector3(CityMapMetrics.UnitMeters, CityMapMetrics.UnitMeters, 0f) * 0.5f,
+                new Vector3(CityMapMetrics.UnitMeters, CityMapMetrics.UnitMeters, 0.1f));
         }
 #endif
     }

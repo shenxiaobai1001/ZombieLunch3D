@@ -66,3 +66,7 @@ ServerData/
 # Cursor / agent local (if ever under project)
 .cursor/
 agent-transcripts/
+
+# Large archives / vendor dumps (GitHub 100MB limit)
+*.zip
+*.unitypackage

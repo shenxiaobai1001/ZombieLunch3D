@@ -48,3 +48,21 @@ TagManager:
   - name: Default
     uniqueID: 0
     locked: 0
+  - name: Ground
+    uniqueID: 2847193641
+    locked: 0
+  - name: Road
+    uniqueID: 1847293652
+    locked: 0
+  - name: Corridor
+    uniqueID: 3948572610
+    locked: 0
+  - name: Facility
+    uniqueID: 1029384756
+    locked: 0
+  - name: Building
+    uniqueID: 2039485761
+    locked: 0
+  - name: Character
+    uniqueID: 3120496872
+    locked: 0

@@ -1,0 +1,6 @@
+CityMap Scale Reference Prefabs
+Unit=25, Road=12, Corridor=3
+Lot1x1=25x25  Lot2x1=62x25  Lot1x2=25x62  Lot2x2=62x62  Lot3x1=99x25  Lot1x3=25x99
+B1x1=22x22  B2x1=47x22  B1x2=22x47  B2x2=47x47  B3x1=72x22  B1x3=22x72
+Road H=25x12  Road V=12x25  Intersection=12x12  Corridor=3x22
+Runtime map uses these via CityMapScaleRefs
