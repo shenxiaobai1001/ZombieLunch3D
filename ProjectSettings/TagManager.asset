@@ -66,3 +66,6 @@ TagManager:
   - name: Character
     uniqueID: 3120496872
     locked: 0
+  - name: BeforeBuilding
+    uniqueID: 1391229895
+    locked: 0
