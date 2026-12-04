@@ -13,31 +13,20 @@ MonoBehaviour:
   m_Name: CityBuildingCatalog
   m_EditorClassIdentifier: 
   Buildings1x1:
-  - {fileID: 6521485054437100448, guid: f7aeb82e5421ca745b512ed91deaf21f, type: 3}
-  - {fileID: 5886968928812557951, guid: 2afd884593f93054a96c72444153fafc, type: 3}
-  - {fileID: 6113023089691770051, guid: ebeb9efab4ef72240a20266cb1b7f42d, type: 3}
-  - {fileID: 587290037227764705, guid: 126d6ab52e329154da4a6ca41bc62f2c, type: 3}
-  - {fileID: 6815839894201385942, guid: 9e8cbaab4202daf4599b5b6cdcd20165, type: 3}
+  - {fileID: 2418029652174964012, guid: a285b1d30da2e8a48a9ac5602a079936, type: 3}
+  - {fileID: 4075476948471423919, guid: 27fbf92f31d7c5747bd0506ec957140e, type: 3}
+  - {fileID: 6139427012277990197, guid: e45c5e4405f749941b7a9fda36e57a62, type: 3}
+  - {fileID: 5710216011171905782, guid: ffe3164e3c969804cb69c8fc60cd18bd, type: 3}
+  - {fileID: 2814058496842430967, guid: 023724a0c893faa408f0da74c0cbbea5, type: 3}
   Buildings2x1:
-  - {fileID: 5205459482616231347, guid: 7b317df9c26fd7941a1982febac9f715, type: 3}
-  - {fileID: 7081828495335610917, guid: c628f541618265342bd2f963165b8dd3, type: 3}
-  - {fileID: 5231074881055437420, guid: bea04f8517a4a9849babc0a8b4dc96e5, type: 3}
+  - {fileID: 3672165042871656714, guid: 144114a0bc0d84b46908d35f0233daaa, type: 3}
+  - {fileID: 1506410454860448102, guid: 032e6fc4cfa4ace4abfaaaa34c327d1c, type: 3}
+  - {fileID: 7322237435964688530, guid: 64e7138d4df4d7e498c738dc0d4b9fdc, type: 3}
+  - {fileID: 1253798288666861882, guid: baff060d9c9bdcc4d80786ee0089102e, type: 3}
   Buildings1x2:
-  - {fileID: 4837972116729108436, guid: b12b9f4bf0e8e094594f89079e906218, type: 3}
-  - {fileID: 2610884078476320876, guid: 42057445cb6f40d40b9d60927dc44526, type: 3}
-  - {fileID: 5557784002889183655, guid: baa9d46ea76e6894b9a252062cccf468, type: 3}
+  - {fileID: 7531376975063437876, guid: f027742b01590ba4c9c10efa1c16a3fc, type: 3}
   Buildings2x2:
-  - {fileID: 7122727074163710406, guid: 3748ae7ec92f28d4297e713b03084486, type: 3}
-  - {fileID: 6429468113892599356, guid: b3e4acb6f3fe97c43acacbf4b56f6abd, type: 3}
-  - {fileID: 1196114335042197251, guid: e585e4aa7c687fb448339f9cfdbc470b, type: 3}
-  Buildings3x1:
-  - {fileID: 7796616811931021426, guid: 8b535f2abf8bec544ab7f7c09a28cf41, type: 3}
-  - {fileID: 5590407223102528168, guid: 0da7d35749aeef34890e6abb2bfc9674, type: 3}
-  Buildings1x3:
-  - {fileID: 9207820559707935293, guid: fad181d9b2b72e04cb551a82b033f7de, type: 3}
-  - {fileID: 1562486187744411629, guid: 4ae5ae030e0aa134bb05082f43bf0638, type: 3}
-  OpenFacilities:
-  - {fileID: 5423622579816262317, guid: 636adf380d646fe40afdcbfe054d417e, type: 3}
-  - {fileID: 3449326666667715449, guid: 247a07ef7c6c5704ea41ac9f39be8bd1, type: 3}
-  - {fileID: 321621931875279380, guid: 4a52e06f52fb03248ac7bae06cbf9524, type: 3}
-  - {fileID: 5724105322511718991, guid: fdc93a1f5cd9598408b651ae1b886ae2, type: 3}
+  - {fileID: 7400025768867792330, guid: 3abea9e03036c0f46b6a13a44b13a7e1, type: 3}
+  Buildings3x1: []
+  Buildings1x3: []
+  OpenFacilities: []

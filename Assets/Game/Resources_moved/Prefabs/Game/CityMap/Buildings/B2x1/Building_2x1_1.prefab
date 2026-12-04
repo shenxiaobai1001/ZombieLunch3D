@@ -93,6 +93,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2515849570566949897}
+  - component: {fileID: 3672165042871656714}
+  - component: {fileID: 3204155730015431331}
   m_Layer: 0
   m_Name: Building_2x1_1
   m_TagString: Untagged
@@ -119,6 +121,40 @@ Transform:
   - {fileID: 8114718096655034624}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3672165042871656714
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2144763122042148494}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 07e5077f677557f4ea270b33f40ec154, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  Footprint: 1
+  TypeId: Building_2x1_1
+  IsOpenFacility: 0
+  Weight: 1
+  DisplayColor: {r: 1, g: 1, b: 1, a: 1}
+--- !u!114 &3204155730015431331
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2144763122042148494}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3dde94e0bbb5b5c4a81204d435ebe25c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  Kind: 3
+  LotSize: 0
+  BuildingFootprint: 1
+  Layout2x2: 0
+  LayoutId: Building_2x1_1
 --- !u!1 &6476294666101329019
 GameObject:
   m_ObjectHideFlags: 0
