@@ -121,6 +121,7 @@ namespace Game.CityMap.Editor
             }
 
             mgr.Player = existingPlayer != null ? existingPlayer.transform : null;
+            mgr.PlayMode = CityMapPlayMode.StreamingRandom;
             mgr.UseScaleRefPrefabs = true;
             mgr.LayoutLibrary = AssetDatabase.LoadAssetAtPath<CityLotLayoutLibrary>(
                 "Assets/Game/Resources/CityLotLayoutLibrary.asset");

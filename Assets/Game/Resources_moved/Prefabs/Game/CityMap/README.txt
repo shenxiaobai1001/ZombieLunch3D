@@ -1,26 +1,35 @@
-City Map 2D（ScaleRefs 运行时地图）
-================================
+City Map 2D
+===========
 
-输出目录：
-Assets/Game/Resources_moved/Prefabs/Game/CityMap/
+路径：Assets/Game/Resources_moved/Prefabs/Game/CityMap/
 
-比例尺：Unit=25｜Road=12｜Corridor=3
-运行时：CityLotManager 实例化 ScaleRefs 作为地块/马路/建筑。
+图块（纯色精灵，开发占位）
+--------------------------
+Lots/        Lot_1x1 … Lot_1x3
+Buildings/   Building_B1x1 … Building_B1x3
+Roads/       Road_H / Road_V / Road_X / Corridor
+Textures/    Tile_White.png
+ScaleRefs/   同上尺寸对照（带 SizeLabel）
 
-子目录
-------
-ScaleRefs/   比例参考（=当前地图视觉源）
-  Lots/      Ref_LotPad_1x1…2x2、3x1、1x3
-  Buildings/ Ref_Building_B1x1…B2x2、B3x1、B1x3
-  Roads/     横/竖路、路口、走廊
-Buildings/   Catalog 变体（颜色/权重；填充时套 ScaleRefs 尺寸）
-Facilities/  开放设施
+菜单
+----
+Game → City Map → Generate Color Tile Prefabs
+Game → City Map → Square Map Generator
+  1) 确保纯色图块
+  2) 空场景生成可调边长（如 1000）随机方图（可环绕）
+  3) 存为预制体 → GeneratedMaps/
+  4) 赋给 CityLotManager（FixedWrapMap）
 
-使用步骤
+环绕接缝
 --------
-1. Game → City Map → Generate Scale Reference Prefabs（可选重建）
-2. Game → City Map → Generate 2D Placeholder Prefabs（刷新 Catalog）
-3. 场景需有 CityLotManager（UseScaleRefPrefabs=true）后 Play
+方图只铺东/北马路，西/南边不铺路，左右上下对接时不会双倍路宽。
 
-新增地块：Lot3x1(99x25)、Lot1x3(25x99)
-新增建筑：B3x1(72x22)、B1x3(22x72)
+CityLotManager 模式
+-------------------
+PlayMode = StreamingRandom  → 开发：随玩家流式随机（默认）
+PlayMode = FixedWrapMap     → 正式：固定预制体 + 边界挪图环绕
+
+说明
+----
+旧 3D 复杂建筑（如 1Build1x2）已删除；若 Hierarchy 仍见残留，
+清掉场景里的 Missing Prefab / 重开 Unity。123Guan 里的 SM_* 是别的关卡道具，不是 CityMap。

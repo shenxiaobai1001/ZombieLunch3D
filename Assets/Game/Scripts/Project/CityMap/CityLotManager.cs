@@ -6,8 +6,16 @@ using UnityEngine;
 
 namespace Game.CityMap
 {
+    public enum CityMapPlayMode
+    {
+        [Tooltip("开发默认：随玩家流式随机铺地块")]
+        StreamingRandom = 0,
+        [Tooltip("正式/定稿：使用固定地图预制体，边界环绕拼接")]
+        FixedWrapMap = 1,
+    }
+
     /// <summary>
-    /// 2D 地块管理器：XY 平面精灵地块/马路/建筑，随玩家流式生成。
+    /// 2D 地块管理器：流式随机 或 固定环绕地图。
     /// </summary>
     public sealed class CityLotManager : MonoBehaviour
     {
@@ -16,8 +24,14 @@ namespace Game.CityMap
         public CityLotLayoutLibrary LayoutLibrary;
         public CityBuildingCatalog BuildingCatalog;
 
+        [Header("模式")]
+        [Tooltip("StreamingRandom=开发随机流式；FixedWrapMap=固定地图环绕")]
+        public CityMapPlayMode PlayMode = CityMapPlayMode.StreamingRandom;
+        [Tooltip("FixedWrapMap 模式下使用的整图预制体（含 CityFixedMapInfo）")]
+        public GameObject FixedMapPrefab;
+
         [Header("开关")]
-        [Tooltip("是否开启城市流式生成（地块/马路/建筑）。玩家场景默认开启。")]
+        [Tooltip("是否开启城市生成。关闭则不铺地。")]
         public bool EnableCityGeneration = true;
         [Tooltip("若场景没有 Player2D / 正交跟随相机，启动时自动创建")]
         public bool AutoBootstrap2DScene = true;
@@ -26,7 +40,7 @@ namespace Game.CityMap
         public Color LotPadColor = new Color(0.75f, 0.72f, 0.65f);
         public Color RoadColor = new Color(0.22f, 0.22f, 0.24f);
         public Color CorridorColor = new Color(0.95f, 0.85f, 0.35f);
-        [Tooltip("用地图 ScaleRefs 比例参考预制体实例化地块/马路/走廊（推荐）")]
+        [Tooltip("用 CityMap/Buildings·Lots·Roads（或 ScaleRefs）纯色图块预制体")]
         public bool UseScaleRefPrefabs = true;
 
         [Header("生成")]
@@ -54,16 +68,21 @@ namespace Game.CityMap
         Vector3 _lastPlayerPos;
         Transform _lotsRoot;
         Transform _roadsRoot;
+        Transform _fixedMapRoot;
+        CityMapWrapDriver _wrapDriver;
 
         static long CellKey(int x, int y) => ((long)x << 32) ^ (uint)y;
         static long RoadKey(int x, int y, bool east) => (((long)x << 32) ^ (uint)y) ^ (east ? 1L << 62 : 1L << 61);
+
+        bool IsStreaming => PlayMode == CityMapPlayMode.StreamingRandom;
+        bool IsFixedWrap => PlayMode == CityMapPlayMode.FixedWrapMap;
 
         void Awake()
         {
             if (LayoutLibrary == null) LayoutLibrary = CityLotLayoutLibrary.Load();
             if (BuildingCatalog == null) BuildingCatalog = CityBuildingCatalog.Load();
 
-            if (EnableCityGeneration)
+            if (EnableCityGeneration && IsStreaming)
             {
                 _lotsRoot = new GameObject("Lots").transform;
                 _lotsRoot.SetParent(transform, false);
@@ -80,7 +99,11 @@ namespace Game.CityMap
             ResolvePlayer();
             if (Player == null) return;
 
-            if (EnableCityGeneration)
+            if (EnableCityGeneration && IsFixedWrap)
+            {
+                BootstrapFixedWrapMap();
+            }
+            else if (EnableCityGeneration && IsStreaming)
             {
                 BootstrapAroundPlayer();
                 PlacePlayerOnOpenRoad();
@@ -212,6 +235,7 @@ namespace Game.CityMap
         void Update()
         {
             if (!EnableCityGeneration) return;
+            if (!IsStreaming) return;
 
             ResolvePlayer();
             if (Player == null) return;
@@ -220,6 +244,52 @@ namespace Game.CityMap
             var delta = pos - _lastPlayerPos;
             UpdateStreaming(pos, delta);
             _lastPlayerPos = pos;
+        }
+
+        void BootstrapFixedWrapMap()
+        {
+            if (FixedMapPrefab == null)
+            {
+                Debug.LogWarning("[CityMap] FixedWrapMap 模式但未指定 FixedMapPrefab，回退 StreamingRandom。", this);
+                PlayMode = CityMapPlayMode.StreamingRandom;
+                if (_lotsRoot == null)
+                {
+                    _lotsRoot = new GameObject("Lots").transform;
+                    _lotsRoot.SetParent(transform, false);
+                    _roadsRoot = new GameObject("Roads").transform;
+                    _roadsRoot.SetParent(transform, false);
+                }
+                BootstrapAroundPlayer();
+                PlacePlayerOnOpenRoad();
+                return;
+            }
+
+            var go = Instantiate(FixedMapPrefab, transform);
+            go.name = FixedMapPrefab.name;
+            _fixedMapRoot = go.transform;
+
+            var info = go.GetComponent<CityFixedMapInfo>();
+            if (info == null) info = go.GetComponentInChildren<CityFixedMapInfo>();
+
+            _wrapDriver = go.GetComponent<CityMapWrapDriver>();
+            if (_wrapDriver == null) _wrapDriver = go.AddComponent<CityMapWrapDriver>();
+            _wrapDriver.Configure(Player, _fixedMapRoot, info);
+
+            // 出生点：地图中心附近马路
+            if (info != null)
+            {
+                var spawn = _fixedMapRoot.TransformPoint(new Vector3(
+                    info.LocalOrigin.x + info.MapSize.x * 0.5f,
+                    info.LocalOrigin.y + CityMapMetrics.RoadWidth * 0.5f,
+                    0f));
+                var rb = Player.GetComponent<Rigidbody2D>();
+                if (rb != null)
+                {
+                    rb.velocity = Vector2.zero;
+                    rb.position = spawn;
+                }
+                Player.position = spawn;
+            }
         }
 
         void ResolvePlayer()
@@ -426,8 +496,8 @@ namespace Game.CityMap
 
             if (UseScaleRefPrefabs)
             {
-                pad = CityMapScaleRefs.InstantiateVisual(
-                    CityMapScaleRefs.GetLotPad(size),
+                pad = CityMapTiles.InstantiateVisual(
+                    CityMapTiles.GetLot(size),
                     go.transform, Vector3.zero, false,
                     padSize, LotPadColor,
                     CityMapSorting.LayerGround, CityMapSorting.OrderLotPad,
@@ -609,8 +679,8 @@ namespace Game.CityMap
             GameObject go = null;
             if (UseScaleRefPrefabs)
             {
-                go = CityMapScaleRefs.InstantiateVisual(
-                    CityMapScaleRefs.GetCorridor(),
+                go = CityMapTiles.InstantiateVisual(
+                    CityMapTiles.GetCorridor(),
                     root, localPos, false,
                     size, CorridorColor,
                     CityMapSorting.LayerCorridor, CityMapSorting.OrderCorridor,
@@ -720,8 +790,8 @@ namespace Game.CityMap
             GameObject go = null;
             if (UseScaleRefPrefabs)
             {
-                go = CityMapScaleRefs.InstantiateVisual(
-                    CityMapScaleRefs.GetRoadPrefab(size),
+                go = CityMapTiles.InstantiateVisual(
+                    CityMapTiles.GetRoad(size),
                     _roadsRoot, worldPos, true,
                     size, RoadColor,
                     CityMapSorting.LayerRoad, CityMapSorting.OrderRoad,

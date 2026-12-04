@@ -1,17 +1,20 @@
 #if UNITY_EDITOR
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 
 namespace Game.CityMap.Editor
 {
     /// <summary>
-    /// <summary>
-    /// 生成 2D ScaleRefs / 建筑 Catalog。运行时 CityLotManager 直接实例化 ScaleRefs 作为地图。
+    /// 生成 2D 纯色图块（Lots/Buildings/Roads + ScaleRefs）与建筑 Catalog。
     /// </summary>
     public static class CityMapPrefabBuilder
     {
         const string Root = "Assets/Game/Resources_moved/Prefabs/Game/CityMap";
         const string BuildingDir = Root + "/Buildings";
+        const string LotDir = Root + "/Lots";
+        const string RoadDir = Root + "/Roads";
+        const string TextureDir = Root + "/Textures";
         const string FacilityDir = Root + "/Facilities";
         const string ScaleRefDir = Root + "/ScaleRefs";
         const string CatalogPath = "Assets/Game/Resources/CityBuildingCatalog.asset";
@@ -80,6 +83,7 @@ namespace Game.CityMap.Editor
 
             var go = new GameObject("CityLotManager");
             var mgr = go.AddComponent<CityLotManager>();
+            mgr.PlayMode = CityMapPlayMode.StreamingRandom;
             mgr.UseScaleRefPrefabs = true;
             mgr.LayoutLibrary = AssetDatabase.LoadAssetAtPath<CityLotLayoutLibrary>(LayoutLibraryPath);
             mgr.BuildingCatalog = AssetDatabase.LoadAssetAtPath<CityBuildingCatalog>(CatalogPath);
@@ -92,6 +96,78 @@ namespace Game.CityMap.Editor
         {
             EnsureFolders();
             Selection.activeObject = AssetDatabase.LoadAssetAtPath<Object>(Root);
+        }
+
+        [MenuItem("Game/City Map/Generate Color Tile Prefabs")]
+        public static void GenerateColorTilePrefabs()
+        {
+            SetupCityMap2D.EnsureSortingLayers();
+            EnsureFolders();
+
+            // 白底贴图 + 预制体上的纯色 tint（Scene 里直接能看见色块，不只是数字）
+            var sprWhite = EnsureSolidSprite("Tile_White", Color.white);
+            var cLot = new Color(0.78f, 0.74f, 0.66f);
+            var cRoad = new Color(0.22f, 0.22f, 0.24f);
+            var cRoadX = new Color(0.18f, 0.18f, 0.20f);
+            var cCorridor = new Color(0.95f, 0.85f, 0.35f);
+            var cB1 = new Color(0.35f, 0.55f, 0.95f);
+            var cB2x1 = new Color(0.20f, 0.80f, 0.85f);
+            var cB1x2 = new Color(0.20f, 0.70f, 0.55f);
+            var cB2x2 = new Color(0.65f, 0.35f, 0.90f);
+            var cB3x1 = new Color(0.55f, 0.40f, 0.25f);
+            var cB1x3 = new Color(0.40f, 0.30f, 0.55f);
+
+            float road = CityMapMetrics.RoadWidth;
+            float unit = CityMapMetrics.UnitMeters;
+            var lot1 = CityMapMetrics.LotSize(CityLotSize.Lot1x1);
+
+            // —— Lots ——
+            SaveColorTile($"{LotDir}/Lot_1x1.prefab", "Lot_1x1", CityMapMetrics.LotSize(CityLotSize.Lot1x1), sprWhite, cLot, CityMapSorting.LayerGround, CityMapSorting.OrderLotPad, CityBlockKind.LotPad, CityLotSize.Lot1x1, default, false);
+            SaveColorTile($"{LotDir}/Lot_2x1.prefab", "Lot_2x1", CityMapMetrics.LotSize(CityLotSize.Lot2x1), sprWhite, cLot, CityMapSorting.LayerGround, CityMapSorting.OrderLotPad, CityBlockKind.LotPad, CityLotSize.Lot2x1, default, false);
+            SaveColorTile($"{LotDir}/Lot_1x2.prefab", "Lot_1x2", CityMapMetrics.LotSize(CityLotSize.Lot1x2), sprWhite, cLot, CityMapSorting.LayerGround, CityMapSorting.OrderLotPad, CityBlockKind.LotPad, CityLotSize.Lot1x2, default, false);
+            SaveColorTile($"{LotDir}/Lot_2x2.prefab", "Lot_2x2", CityMapMetrics.LotSize(CityLotSize.Lot2x2), sprWhite, cLot, CityMapSorting.LayerGround, CityMapSorting.OrderLotPad, CityBlockKind.LotPad, CityLotSize.Lot2x2, default, false);
+            SaveColorTile($"{LotDir}/Lot_3x1.prefab", "Lot_3x1", CityMapMetrics.LotSize(CityLotSize.Lot3x1), sprWhite, cLot, CityMapSorting.LayerGround, CityMapSorting.OrderLotPad, CityBlockKind.LotPad, CityLotSize.Lot3x1, default, false);
+            SaveColorTile($"{LotDir}/Lot_1x3.prefab", "Lot_1x3", CityMapMetrics.LotSize(CityLotSize.Lot1x3), sprWhite, cLot, CityMapSorting.LayerGround, CityMapSorting.OrderLotPad, CityBlockKind.LotPad, CityLotSize.Lot1x3, default, false);
+
+            // —— Buildings ——
+            SaveColorBuilding($"{BuildingDir}/Building_B1x1.prefab", "Building_B1x1", CityBuildingFootprint.B1x1, sprWhite, cB1);
+            SaveColorBuilding($"{BuildingDir}/Building_B2x1.prefab", "Building_B2x1", CityBuildingFootprint.B2x1, sprWhite, cB2x1);
+            SaveColorBuilding($"{BuildingDir}/Building_B1x2.prefab", "Building_B1x2", CityBuildingFootprint.B1x2, sprWhite, cB1x2);
+            SaveColorBuilding($"{BuildingDir}/Building_B2x2.prefab", "Building_B2x2", CityBuildingFootprint.B2x2, sprWhite, cB2x2);
+            SaveColorBuilding($"{BuildingDir}/Building_B3x1.prefab", "Building_B3x1", CityBuildingFootprint.B3x1, sprWhite, cB3x1);
+            SaveColorBuilding($"{BuildingDir}/Building_B1x3.prefab", "Building_B1x3", CityBuildingFootprint.B1x3, sprWhite, cB1x3);
+
+            // —— Roads ——
+            SaveColorTile($"{RoadDir}/Road_H.prefab", "Road_H", new Vector2(lot1.x, road), sprWhite, cRoad, CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, CityBlockKind.Road, default, default, false);
+            SaveColorTile($"{RoadDir}/Road_V.prefab", "Road_V", new Vector2(road, lot1.y), sprWhite, cRoad, CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, CityBlockKind.Road, default, default, false);
+            SaveColorTile($"{RoadDir}/Road_X.prefab", "Road_X", new Vector2(road, road), sprWhite, cRoadX, CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, CityBlockKind.Road, default, default, false);
+            SaveColorTile($"{RoadDir}/Corridor.prefab", "Corridor", new Vector2(CityMapMetrics.CorridorWidth, unit - CityMapMetrics.CorridorWidth), sprWhite, cCorridor, CityMapSorting.LayerCorridor, CityMapSorting.OrderCorridor, CityBlockKind.Corridor, default, default, false);
+
+            // —— ScaleRefs 同步（方便对照）——
+            CreateFolderRecursive(ScaleRefDir + "/Lots");
+            CreateFolderRecursive(ScaleRefDir + "/Buildings");
+            CreateFolderRecursive(ScaleRefDir + "/Roads");
+            SaveColorTile($"{ScaleRefDir}/Lots/Ref_LotPad_1x1.prefab", "Ref_LotPad_1x1", CityMapMetrics.LotSize(CityLotSize.Lot1x1), sprWhite, cLot, CityMapSorting.LayerGround, CityMapSorting.OrderLotPad, CityBlockKind.LotPad, CityLotSize.Lot1x1, default, false);
+            SaveColorTile($"{ScaleRefDir}/Lots/Ref_LotPad_2x1.prefab", "Ref_LotPad_2x1", CityMapMetrics.LotSize(CityLotSize.Lot2x1), sprWhite, cLot, CityMapSorting.LayerGround, CityMapSorting.OrderLotPad, CityBlockKind.LotPad, CityLotSize.Lot2x1, default, false);
+            SaveColorTile($"{ScaleRefDir}/Lots/Ref_LotPad_1x2.prefab", "Ref_LotPad_1x2", CityMapMetrics.LotSize(CityLotSize.Lot1x2), sprWhite, cLot, CityMapSorting.LayerGround, CityMapSorting.OrderLotPad, CityBlockKind.LotPad, CityLotSize.Lot1x2, default, false);
+            SaveColorTile($"{ScaleRefDir}/Lots/Ref_LotPad_2x2.prefab", "Ref_LotPad_2x2", CityMapMetrics.LotSize(CityLotSize.Lot2x2), sprWhite, cLot, CityMapSorting.LayerGround, CityMapSorting.OrderLotPad, CityBlockKind.LotPad, CityLotSize.Lot2x2, default, false);
+            SaveColorTile($"{ScaleRefDir}/Lots/Ref_LotPad_3x1.prefab", "Ref_LotPad_3x1", CityMapMetrics.LotSize(CityLotSize.Lot3x1), sprWhite, cLot, CityMapSorting.LayerGround, CityMapSorting.OrderLotPad, CityBlockKind.LotPad, CityLotSize.Lot3x1, default, false);
+            SaveColorTile($"{ScaleRefDir}/Lots/Ref_LotPad_1x3.prefab", "Ref_LotPad_1x3", CityMapMetrics.LotSize(CityLotSize.Lot1x3), sprWhite, cLot, CityMapSorting.LayerGround, CityMapSorting.OrderLotPad, CityBlockKind.LotPad, CityLotSize.Lot1x3, default, false);
+            SaveColorBuilding($"{ScaleRefDir}/Buildings/Ref_Building_B1x1.prefab", "Ref_Building_B1x1", CityBuildingFootprint.B1x1, sprWhite, cB1);
+            SaveColorBuilding($"{ScaleRefDir}/Buildings/Ref_Building_B2x1.prefab", "Ref_Building_B2x1", CityBuildingFootprint.B2x1, sprWhite, cB2x1);
+            SaveColorBuilding($"{ScaleRefDir}/Buildings/Ref_Building_B1x2.prefab", "Ref_Building_B1x2", CityBuildingFootprint.B1x2, sprWhite, cB1x2);
+            SaveColorBuilding($"{ScaleRefDir}/Buildings/Ref_Building_B2x2.prefab", "Ref_Building_B2x2", CityBuildingFootprint.B2x2, sprWhite, cB2x2);
+            SaveColorBuilding($"{ScaleRefDir}/Buildings/Ref_Building_B3x1.prefab", "Ref_Building_B3x1", CityBuildingFootprint.B3x1, sprWhite, cB3x1);
+            SaveColorBuilding($"{ScaleRefDir}/Buildings/Ref_Building_B1x3.prefab", "Ref_Building_B1x3", CityBuildingFootprint.B1x3, sprWhite, cB1x3);
+            SaveColorTile($"{ScaleRefDir}/Roads/Ref_Road_H_AlongLot1x1.prefab", "Ref_Road_H_AlongLot1x1", new Vector2(lot1.x, road), sprWhite, cRoad, CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, CityBlockKind.Road, default, default, false);
+            SaveColorTile($"{ScaleRefDir}/Roads/Ref_Road_V_AlongLot1x1.prefab", "Ref_Road_V_AlongLot1x1", new Vector2(road, lot1.y), sprWhite, cRoad, CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, CityBlockKind.Road, default, default, false);
+            SaveColorTile($"{ScaleRefDir}/Roads/Ref_Road_Intersection_12x12.prefab", "Ref_Road_Intersection_12x12", new Vector2(road, road), sprWhite, cRoadX, CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, CityBlockKind.Road, default, default, false);
+            SaveColorTile($"{ScaleRefDir}/Roads/Ref_Corridor_Strip.prefab", "Ref_Corridor_Strip", new Vector2(CityMapMetrics.CorridorWidth, unit - CityMapMetrics.CorridorWidth), sprWhite, cCorridor, CityMapSorting.LayerCorridor, CityMapSorting.OrderCorridor, CityBlockKind.Corridor, default, default, false);
+
+            CityMapTiles.InvalidateCache();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log($"[CityMap] 纯色图块已写入 {LotDir} / {BuildingDir} / {RoadDir} 与 ScaleRefs");
         }
 
         /// <summary>
@@ -124,160 +200,13 @@ namespace Game.CityMap.Editor
         [MenuItem("Game/City Map/Generate Scale Reference Prefabs")]
         public static void GenerateScaleReferencePrefabs()
         {
-            SetupCityMap2D.EnsureSortingLayers();
-            EnsureFolders();
-            CreateFolderRecursive(ScaleRefDir);
-            CreateFolderRecursive(ScaleRefDir + "/Lots");
-            CreateFolderRecursive(ScaleRefDir + "/Buildings");
-            CreateFolderRecursive(ScaleRefDir + "/Roads");
-
-            // —— 地块底板（与程序化 LotPad 同尺寸）——
-            SaveScaleQuad(
-                $"{ScaleRefDir}/Lots/Ref_LotPad_1x1.prefab",
-                "Ref_LotPad_1x1",
-                CityMapMetrics.LotSize(CityLotSize.Lot1x1),
-                new Color(0.75f, 0.72f, 0.65f),
-                CityMapSorting.LayerGround, CityMapSorting.OrderLotPad,
-                CityBlockKind.LotPad, CityLotSize.Lot1x1, default, addCollider: false);
-
-            SaveScaleQuad(
-                $"{ScaleRefDir}/Lots/Ref_LotPad_2x1.prefab",
-                "Ref_LotPad_2x1",
-                CityMapMetrics.LotSize(CityLotSize.Lot2x1),
-                new Color(0.78f, 0.74f, 0.66f),
-                CityMapSorting.LayerGround, CityMapSorting.OrderLotPad,
-                CityBlockKind.LotPad, CityLotSize.Lot2x1, default, addCollider: false);
-
-            SaveScaleQuad(
-                $"{ScaleRefDir}/Lots/Ref_LotPad_1x2.prefab",
-                "Ref_LotPad_1x2",
-                CityMapMetrics.LotSize(CityLotSize.Lot1x2),
-                new Color(0.72f, 0.70f, 0.62f),
-                CityMapSorting.LayerGround, CityMapSorting.OrderLotPad,
-                CityBlockKind.LotPad, CityLotSize.Lot1x2, default, addCollider: false);
-
-            SaveScaleQuad(
-                $"{ScaleRefDir}/Lots/Ref_LotPad_2x2.prefab",
-                "Ref_LotPad_2x2",
-                CityMapMetrics.LotSize(CityLotSize.Lot2x2),
-                new Color(0.80f, 0.76f, 0.68f),
-                CityMapSorting.LayerGround, CityMapSorting.OrderLotPad,
-                CityBlockKind.LotPad, CityLotSize.Lot2x2, default, addCollider: false);
-
-            SaveScaleQuad(
-                $"{ScaleRefDir}/Lots/Ref_LotPad_3x1.prefab",
-                "Ref_LotPad_3x1",
-                CityMapMetrics.LotSize(CityLotSize.Lot3x1),
-                new Color(0.70f, 0.68f, 0.58f),
-                CityMapSorting.LayerGround, CityMapSorting.OrderLotPad,
-                CityBlockKind.LotPad, CityLotSize.Lot3x1, default, addCollider: false);
-
-            SaveScaleQuad(
-                $"{ScaleRefDir}/Lots/Ref_LotPad_1x3.prefab",
-                "Ref_LotPad_1x3",
-                CityMapMetrics.LotSize(CityLotSize.Lot1x3),
-                new Color(0.68f, 0.66f, 0.56f),
-                CityMapSorting.LayerGround, CityMapSorting.OrderLotPad,
-                CityBlockKind.LotPad, CityLotSize.Lot1x3, default, addCollider: false);
-
-            // —— 建筑占地（与 BuildingSize 同尺寸）——
-            SaveScaleBuilding(
-                $"{ScaleRefDir}/Buildings/Ref_Building_B1x1.prefab",
-                "Ref_Building_B1x1",
-                CityBuildingFootprint.B1x1,
-                new Color(0.35f, 0.55f, 0.95f));
-
-            SaveScaleBuilding(
-                $"{ScaleRefDir}/Buildings/Ref_Building_B2x1.prefab",
-                "Ref_Building_B2x1",
-                CityBuildingFootprint.B2x1,
-                new Color(0.20f, 0.80f, 0.85f));
-
-            SaveScaleBuilding(
-                $"{ScaleRefDir}/Buildings/Ref_Building_B1x2.prefab",
-                "Ref_Building_B1x2",
-                CityBuildingFootprint.B1x2,
-                new Color(0.20f, 0.70f, 0.55f));
-
-            SaveScaleBuilding(
-                $"{ScaleRefDir}/Buildings/Ref_Building_B2x2.prefab",
-                "Ref_Building_B2x2",
-                CityBuildingFootprint.B2x2,
-                new Color(0.65f, 0.35f, 0.90f));
-
-            SaveScaleBuilding(
-                $"{ScaleRefDir}/Buildings/Ref_Building_B3x1.prefab",
-                "Ref_Building_B3x1",
-                CityBuildingFootprint.B3x1,
-                new Color(0.55f, 0.40f, 0.25f));
-
-            SaveScaleBuilding(
-                $"{ScaleRefDir}/Buildings/Ref_Building_B1x3.prefab",
-                "Ref_Building_B1x3",
-                CityBuildingFootprint.B1x3,
-                new Color(0.40f, 0.30f, 0.55f));
-
-            // —— 道路（与 CreateRoad 同逻辑：宽=RoadWidth）——
-            float road = CityMapMetrics.RoadWidth;
-            float unit = CityMapMetrics.UnitMeters;
-            var lot1 = CityMapMetrics.LotSize(CityLotSize.Lot1x1);
-
-            // 1x1 地块南侧横路：宽=地块宽，高=马路宽
-            SaveScaleQuad(
-                $"{ScaleRefDir}/Roads/Ref_Road_H_AlongLot1x1.prefab",
-                "Ref_Road_H_AlongLot1x1",
-                new Vector2(lot1.x, road),
-                new Color(0.22f, 0.22f, 0.24f),
-                CityMapSorting.LayerRoad, CityMapSorting.OrderRoad,
-                CityBlockKind.Road, default, default, addCollider: false);
-
-            // 1x1 地块西侧竖路：宽=马路宽，高=地块高
-            SaveScaleQuad(
-                $"{ScaleRefDir}/Roads/Ref_Road_V_AlongLot1x1.prefab",
-                "Ref_Road_V_AlongLot1x1",
-                new Vector2(road, lot1.y),
-                new Color(0.24f, 0.24f, 0.26f),
-                CityMapSorting.LayerRoad, CityMapSorting.OrderRoad,
-                CityBlockKind.Road, default, default, addCollider: false);
-
-            // 路口方块 12×12
-            SaveScaleQuad(
-                $"{ScaleRefDir}/Roads/Ref_Road_Intersection_12x12.prefab",
-                "Ref_Road_Intersection_12x12",
-                new Vector2(road, road),
-                new Color(0.18f, 0.18f, 0.20f),
-                CityMapSorting.LayerRoad, CityMapSorting.OrderRoad,
-                CityBlockKind.Road, default, default, addCollider: false);
-
-            // 走廊缝（建筑间 3 单位）
-            SaveScaleQuad(
-                $"{ScaleRefDir}/Roads/Ref_Corridor_Strip.prefab",
-                "Ref_Corridor_Strip",
-                new Vector2(CityMapMetrics.CorridorWidth, unit - CityMapMetrics.CorridorWidth),
-                new Color(0.95f, 0.85f, 0.35f),
-                CityMapSorting.LayerCorridor, CityMapSorting.OrderCorridor,
-                CityBlockKind.Corridor, default, default, addCollider: false);
-
-            // —— 组合对照：1x1 地块 + 南/西马路 + 中央 B1x1 建筑 ——
-            CreateScaleDemoComposition();
-
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-            Selection.activeObject = AssetDatabase.LoadAssetAtPath<Object>(ScaleRefDir);
-            Debug.Log(
-                $"[CityMap] Scale refs generated under {ScaleRefDir}\n" +
-                $"Unit={CityMapMetrics.UnitMeters}, Road={CityMapMetrics.RoadWidth}, Corridor={CityMapMetrics.CorridorWidth}\n" +
-                $"Lot1x1={CityMapMetrics.LotSize(CityLotSize.Lot1x1)}, B1x1={CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x1)}");
+            GenerateColorTilePrefabs();
             if (!Application.isBatchMode)
             {
                 EditorUtility.DisplayDialog(
                     "City Map Scale Refs",
-                    "已按当前程序化比例生成参考预制体：\n" +
-                    $"{ScaleRefDir}\n\n" +
-                    $"Unit={CityMapMetrics.UnitMeters}, Road={CityMapMetrics.RoadWidth}, Corridor={CityMapMetrics.CorridorWidth}\n" +
-                    $"Lot1x1={CityMapMetrics.LotSize(CityLotSize.Lot1x1)}\n" +
-                    $"B1x1={CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x1)}\n\n" +
-                    "拖进场景对齐对照即可改美术尺寸。",
+                    "已生成纯色图块与 ScaleRefs：\n" +
+                    $"{LotDir}\n{BuildingDir}\n{RoadDir}\n{ScaleRefDir}",
                     "OK");
             }
         }
@@ -286,6 +215,9 @@ namespace Game.CityMap.Editor
         {
             CreateFolderRecursive(Root);
             CreateFolderRecursive(BuildingDir);
+            CreateFolderRecursive(LotDir);
+            CreateFolderRecursive(RoadDir);
+            CreateFolderRecursive(TextureDir);
             CreateFolderRecursive(FacilityDir);
             CreateFolderRecursive(ScaleRefDir);
             CreateFolderRecursive("Assets/Game/Resources");
@@ -295,6 +227,140 @@ namespace Game.CityMap.Editor
             CreateFolderRecursive(BuildingDir + "/B2x2");
             CreateFolderRecursive(BuildingDir + "/B3x1");
             CreateFolderRecursive(BuildingDir + "/B1x3");
+        }
+
+        static Sprite EnsureSolidSprite(string name, Color color)
+        {
+            CreateFolderRecursive(TextureDir);
+            string path = $"{TextureDir}/{name}.png";
+            const int size = 32;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            var pixels = new Color32[size * size];
+            var c32 = (Color32)color;
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = c32;
+            tex.SetPixels32(pixels);
+            tex.Apply(false, false);
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.spritePixelsPerUnit = size;
+                importer.filterMode = FilterMode.Point;
+                importer.mipmapEnabled = false;
+                importer.alphaIsTransparency = true;
+                importer.spriteBorder = new Vector4(1f, 1f, 1f, 1f);
+                EditorUtility.SetDirty(importer);
+                importer.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        static void SaveColorTile(
+            string path,
+            string name,
+            Vector2 size,
+            Sprite sprite,
+            Color tint,
+            string layer,
+            int order,
+            CityBlockKind kind,
+            CityLotSize lotSize,
+            CityBuildingFootprint footprint,
+            bool addCollider)
+        {
+            var go = new GameObject(name);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite != null ? sprite : CityMapSpriteUtil.WhiteSprite;
+            sr.color = tint;
+            sr.drawMode = SpriteDrawMode.Sliced;
+            sr.size = size;
+            sr.sortingLayerName = layer;
+            sr.sortingOrder = order;
+
+            if (addCollider)
+            {
+                var box = go.AddComponent<BoxCollider2D>();
+                box.size = size;
+            }
+
+            var marker = go.AddComponent<CityBlockMarker>();
+            marker.Kind = kind;
+            marker.LotSize = lotSize;
+            marker.BuildingFootprint = footprint;
+            marker.LayoutId = $"{name}|{size.x:0.##}x{size.y:0.##}";
+
+            var labelGo = new GameObject("SizeLabel");
+            labelGo.transform.SetParent(go.transform, false);
+            var tm = labelGo.AddComponent<TextMesh>();
+            tm.text = $"{name}\n{size.x:0.#}×{size.y:0.#}";
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.alignment = TextAlignment.Center;
+            tm.characterSize = Mathf.Clamp(Mathf.Min(size.x, size.y) * 0.035f, 0.3f, 1.1f);
+            tm.fontSize = 42;
+            tm.color = Color.white;
+            var mr = labelGo.GetComponent<MeshRenderer>();
+            if (mr != null)
+            {
+                mr.sortingLayerName = CityMapSorting.LayerCharacter;
+                mr.sortingOrder = CityMapSorting.OrderFx;
+            }
+
+            PrefabUtility.SaveAsPrefabAsset(go, path);
+            Object.DestroyImmediate(go);
+        }
+
+        static void SaveColorBuilding(string path, string name, CityBuildingFootprint footprint, Sprite sprite, Color tint)
+        {
+            var size = CityMapMetrics.BuildingSize(footprint);
+            var go = new GameObject(name);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite != null ? sprite : CityMapSpriteUtil.WhiteSprite;
+            sr.color = tint;
+            sr.drawMode = SpriteDrawMode.Sliced;
+            sr.size = size;
+            sr.sortingLayerName = CityMapSorting.LayerBuilding;
+            sr.sortingOrder = CityMapSorting.OrderBuilding;
+
+            var box = go.AddComponent<BoxCollider2D>();
+            box.size = size * 0.86f;
+
+            var variant = go.AddComponent<CityBuildingVariant>();
+            variant.Footprint = footprint;
+            variant.TypeId = name;
+            variant.Weight = 1f;
+            variant.DisplayColor = tint;
+
+            var marker = go.AddComponent<CityBlockMarker>();
+            marker.Kind = CityBlockKind.Building;
+            marker.BuildingFootprint = footprint;
+            marker.LayoutId = $"{name}|{size.x:0.##}x{size.y:0.##}";
+
+            var labelGo = new GameObject("SizeLabel");
+            labelGo.transform.SetParent(go.transform, false);
+            var tm = labelGo.AddComponent<TextMesh>();
+            tm.text = $"{footprint}\n{size.x:0.#}×{size.y:0.#}";
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.alignment = TextAlignment.Center;
+            tm.characterSize = Mathf.Clamp(Mathf.Min(size.x, size.y) * 0.03f, 0.28f, 1f);
+            tm.fontSize = 40;
+            tm.color = Color.white;
+            var mr = labelGo.GetComponent<MeshRenderer>();
+            if (mr != null)
+            {
+                mr.sortingLayerName = CityMapSorting.LayerCharacter;
+                mr.sortingOrder = CityMapSorting.OrderFx;
+            }
+
+            PrefabUtility.SaveAsPrefabAsset(go, path);
+            Object.DestroyImmediate(go);
         }
 
         static void SaveScaleQuad(

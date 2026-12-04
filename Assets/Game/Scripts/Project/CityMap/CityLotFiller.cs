@@ -76,8 +76,8 @@ namespace Game.CityMap
 
             if (UseScaleRefPrefabs && !slot.IsOpenFacility)
             {
-                go = CityMapScaleRefs.InstantiateVisual(
-                    CityMapScaleRefs.GetBuilding(slot.RequiredFootprint),
+                go = CityMapTiles.InstantiateVisual(
+                    CityMapTiles.GetBuilding(slot.RequiredFootprint),
                     slot.transform, Vector3.zero, false,
                     size, color, layer, order,
                     enableCollider: true, colliderScale: 0.86f);
