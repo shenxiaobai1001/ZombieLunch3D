@@ -140,7 +140,7 @@ namespace Game.Plant
             Vector2 cur = transform.position;
             if (ZombieManager.Instance != null)
             {
-                if (ZombieManager.Instance.TryHitBulletSweep(_prevPos, cur, HitRadius, Damage, Direction))
+                if (ZombieManager.Instance.TryHitBulletSweep(_prevPos, cur, HitRadius, Damage, Direction, _ice))
                 {
                     if (PlantManager.Instance != null)
                         PlantManager.Instance.PlayPeaHitSfx(_ice);

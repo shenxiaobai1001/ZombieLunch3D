@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Game.CityMap;
+using Game.Common;
 using Game.Player2D;
 using Game.Zombie;
 using UnityEngine;
@@ -90,8 +91,14 @@ namespace Game.Car
         void OnDisable()
         {
             CarRegistry.Unregister(this);
-            if (IsOccupied && Driver != null)
-                Driver.ForceExitVehicle(leaveCarHere: true);
+            // 父节点 CarPos 正在 Activate/Deactivate 时不能 SetParent，改走软脱离
+            if (!IsOccupied) return;
+            var driver = Driver;
+            IsOccupied = false;
+            Driver = null;
+            _touchingZombies.Clear();
+            if (driver != null)
+                driver.NotifyCarDisabled(this);
         }
 
         public void RebuildAngleFramesFromClips()
@@ -128,6 +135,7 @@ namespace Game.Car
             if (Renderer == null)
                 Renderer = VisualRoot.gameObject.AddComponent<SpriteRenderer>();
 
+            SpriteAnimShadow.EnsureOn(transform, Renderer);
             ApplyYSorting();
         }
 
@@ -509,9 +517,19 @@ namespace Game.Car
             _touchingZombies.Clear();
 
             Vector3 world = transform.position;
-            transform.SetParent(null, true);
-            if (leaveInPlace)
+            // 禁用链路中改父节点会抛 UnityException
+            if (CanChangeParentSafe())
+            {
+                transform.SetParent(null, true);
+                if (leaveInPlace)
+                    transform.position = world;
+            }
+            else if (leaveInPlace)
+            {
+                // 暂留在 CarPos 下，保持世界坐标；下帧由 DetachFromDriverHierarchy 拆开
                 transform.position = world;
+            }
+
             transform.rotation = Quaternion.identity;
             transform.localScale = Vector3.one;
             if (VisualRoot != null)
@@ -526,6 +544,28 @@ namespace Game.Car
             var rb = driver != null ? driver.Body : null;
             if (rb != null)
                 rb.velocity = Vector2.zero;
+        }
+
+        bool CanChangeParentSafe()
+        {
+            // 自身或父链正在 Activate/Deactivate 时 activeInHierarchy 为 false
+            if (!isActiveAndEnabled && !gameObject.activeInHierarchy)
+                return false;
+            if (transform.parent == null)
+                return true;
+            return transform.parent.gameObject.activeInHierarchy && gameObject.activeInHierarchy;
+        }
+
+        /// <summary>安全时把车从玩家 CarPos 拆到场景根（供禁用后补救）。</summary>
+        public void DetachFromDriverHierarchy()
+        {
+            if (transform.parent == null) return;
+            if (!CanChangeParentSafe()) return;
+            Vector3 world = transform.position;
+            transform.SetParent(null, true);
+            transform.position = world;
+            transform.rotation = Quaternion.identity;
+            transform.localScale = Vector3.one;
         }
 
         void NudgeDriverOutside(Player2DVehicle driver)

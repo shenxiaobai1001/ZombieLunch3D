@@ -20,6 +20,8 @@ namespace Game.CityMap
         public const int OrderCorridor = 20;
         public const int OrderFacility = 30;
         public const int OrderBuilding = 40;
+        /// <summary>所有角色影子统一层：低于玩家/植物/僵尸/车。</summary>
+        public const int OrderShadow = 55;
         public const int OrderPlayer = 100;
         /// <summary>植物基准：介于玩家与僵尸之间。</summary>
         public const int OrderPlant = 150;

@@ -22,8 +22,8 @@ namespace Game.Player2D
     }
 
     /// <summary>
-    /// 持枪 / 近战：右键切换姿态；远程模式下 1/2/3 切枪。
-    /// 开火参数统一走 PlayerBulletManager。
+    /// 持枪 / 近战：E 切换姿态；远程模式下 1/2/3 切枪。
+    /// 右键留给 UICard 种植环。开火参数统一走 PlayerBulletManager。
     /// </summary>
     public sealed class Player2DCombat : MonoBehaviour
     {
@@ -109,7 +109,7 @@ namespace Game.Player2D
 
                 if (MeleeVisual == null)
                     MeleeVisual = MeleeHitbox.GetComponent<SpriteRenderer>();
-                EnsureMeleeVisual();
+                HideMeleeVisual();
                 AlignMeleeHitbox(GetFacing());
             }
 
@@ -150,7 +150,7 @@ namespace Game.Player2D
                 return;
             }
 
-            if (Input.GetMouseButtonDown(1))
+            if (Input.GetKeyDown(KeyCode.E))
             {
                 var next = Stance == Player2DStance.Gun ? Player2DStance.Melee : Player2DStance.Gun;
                 ApplyStance(next, playEquipSfx: next == Player2DStance.Gun);
@@ -173,6 +173,9 @@ namespace Game.Player2D
 
             if (_meleeActive)
                 ResolveMeleeHits();
+
+            // 种植环打开时不射击/近战
+            if (UICard.IsOpen) return;
 
             if (Stance == Player2DStance.Gun)
             {
@@ -401,7 +404,7 @@ namespace Game.Player2D
             if (MeleeHitbox == null || !MeleeHitbox.enabled) return;
 
             var cfg = PlayerBulletManager.Instance;
-            float damage = cfg != null ? cfg.MeleeDamage : 2f;
+            float damage = cfg != null ? cfg.MeleeDamage : 10f;
             Vector2 facing = GetFacing();
             Vector2 knock = facing.sqrMagnitude > 0.0001f ? facing.normalized : Vector2.right;
 
@@ -432,11 +435,6 @@ namespace Game.Player2D
             var t = MeleeHitbox.transform;
             t.localPosition = _meleeBaseLocal + (Vector3)(f * MeleeFacingOffset);
             t.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(f.y, f.x) * Mathf.Rad2Deg - 90f);
-
-            // 红框与碰撞体尺寸始终一致
-            var box = MeleeHitbox as BoxCollider2D;
-            if (box != null && MeleeVisual != null)
-                MeleeVisual.size = box.size;
         }
 
         void SetMeleeHitbox(bool on)
@@ -444,52 +442,15 @@ namespace Game.Player2D
             _meleeActive = on;
             if (MeleeHitbox != null)
                 MeleeHitbox.enabled = on;
+            HideMeleeVisual();
+        }
+
+        void HideMeleeVisual()
+        {
+            if (MeleeVisual == null && MeleeHitbox != null)
+                MeleeVisual = MeleeHitbox.GetComponent<SpriteRenderer>();
             if (MeleeVisual != null)
-            {
-                MeleeVisual.color = on ? MeleeActiveColor : MeleeIdleColor;
-                CityMapSorting.ApplySprite(MeleeVisual, CityMapSorting.OrderPlayer, transform.position.y, 20);
-            }
-        }
-
-        void EnsureMeleeVisual()
-        {
-            if (MeleeHitbox == null) return;
-
-            if (MeleeVisual == null)
-                MeleeVisual = MeleeHitbox.gameObject.AddComponent<SpriteRenderer>();
-
-            MeleeVisual.sprite = CreateMeleeSprite();
-            MeleeVisual.drawMode = SpriteDrawMode.Sliced;
-            MeleeVisual.color = MeleeIdleColor;
-            CityMapSorting.ApplySprite(MeleeVisual, CityMapSorting.OrderPlayer, transform.position.y, 20);
-
-            var box = MeleeHitbox as BoxCollider2D;
-            if (box != null)
-                MeleeVisual.size = box.size;
-        }
-
-        static Sprite _meleeSprite;
-
-        static Sprite CreateMeleeSprite()
-        {
-            if (_meleeSprite != null) return _meleeSprite;
-            var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false);
-            tex.filterMode = FilterMode.Point;
-            var pixels = new Color32[16];
-            for (int i = 0; i < pixels.Length; i++)
-                pixels[i] = new Color32(255, 80, 40, 255);
-            tex.SetPixels32(pixels);
-            tex.Apply(false, false);
-            _meleeSprite = Sprite.Create(
-                tex,
-                new Rect(0, 0, 4, 4),
-                new Vector2(0.5f, 0.5f),
-                4f,
-                0,
-                SpriteMeshType.FullRect,
-                new Vector4(1f, 1f, 1f, 1f));
-            _meleeSprite.name = "MeleeHitboxVisual";
-            return _meleeSprite;
+                MeleeVisual.enabled = false;
         }
 
         /// <summary>从射击点指向 Sight 的自由方向（非八向锁定）。</summary>

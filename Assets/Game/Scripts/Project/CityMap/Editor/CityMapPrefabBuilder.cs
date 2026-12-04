@@ -70,6 +70,129 @@ namespace Game.CityMap.Editor
                 "OK");
         }
 
+        /// <summary>
+        /// 扫描 Buildings/B1x1…B1x3、Facilities 目录，重建 CityBuildingCatalog。
+        /// 不会覆盖你已有的美术预制体；只更新 Catalog 引用。
+        /// </summary>
+        [MenuItem("Game/City Map/Refresh Catalog From Building Folders")]
+        public static void RefreshCatalogFromBuildingFolders()
+        {
+            EnsureFolders();
+            var catalog = AssetDatabase.LoadAssetAtPath<CityBuildingCatalog>(CatalogPath);
+            if (catalog == null)
+            {
+                catalog = ScriptableObject.CreateInstance<CityBuildingCatalog>();
+                AssetDatabase.CreateAsset(catalog, CatalogPath);
+            }
+
+            catalog.Buildings1x1.Clear();
+            catalog.Buildings2x1.Clear();
+            catalog.Buildings1x2.Clear();
+            catalog.Buildings2x2.Clear();
+            catalog.Buildings3x1.Clear();
+            catalog.Buildings1x3.Clear();
+            catalog.OpenFacilities.Clear();
+
+            int n = 0;
+            n += ScanFolderInto(catalog, $"{BuildingDir}/B1x1", CityBuildingFootprint.B1x1, false);
+            n += ScanFolderInto(catalog, $"{BuildingDir}/B2x1", CityBuildingFootprint.B2x1, false);
+            n += ScanFolderInto(catalog, $"{BuildingDir}/B1x2", CityBuildingFootprint.B1x2, false);
+            n += ScanFolderInto(catalog, $"{BuildingDir}/B2x2", CityBuildingFootprint.B2x2, false);
+            n += ScanFolderInto(catalog, $"{BuildingDir}/B3x1", CityBuildingFootprint.B3x1, false);
+            n += ScanFolderInto(catalog, $"{BuildingDir}/B1x3", CityBuildingFootprint.B1x3, false);
+            n += ScanFolderInto(catalog, FacilityDir, CityBuildingFootprint.B1x1, true);
+
+            // 若尺寸夹全空，保留/生成占位库，避免地图空白
+            if (n == 0)
+            {
+                Debug.LogWarning("[CityMap] Buildings/B* 与 Facilities 下没有预制体，回退生成纯色占位库。");
+                CreateBuildingLibraryAndCatalog();
+                n = -1;
+            }
+
+            EditorUtility.SetDirty(catalog);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            string msg = n < 0
+                ? "尺寸文件夹为空，已写入纯色占位 Catalog。"
+                : $"已从文件夹收录 {n} 个建筑/设施预制体到 CityBuildingCatalog。\n" +
+                  "请再打开 Square Map Generator →「在当前场景生成地图」。";
+            EditorUtility.DisplayDialog("City Map Catalog", msg, "OK");
+            Selection.activeObject = catalog;
+        }
+
+        static int ScanFolderInto(
+            CityBuildingCatalog catalog, string folder, CityBuildingFootprint footprint, bool facility)
+        {
+            if (!AssetDatabase.IsValidFolder(folder)) return 0;
+            var guids = AssetDatabase.FindAssets("t:Prefab", new[] { folder });
+            int added = 0;
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
+                // 只收本层，不递归进子目录误伤
+                string parent = System.IO.Path.GetDirectoryName(path)?.Replace('\\', '/');
+                if (!string.Equals(parent, folder, System.StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var root = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (root == null) continue;
+
+                // 跳过纯色尺标 Building_B1x1 这种根级占位（在 Buildings/ 不在 B1x1/）
+                var variant = root.GetComponent<CityBuildingVariant>();
+                if (variant == null)
+                {
+                    // 给美术预制体自动补组件，方便直接拖进文件夹就能用
+                    var so = PrefabUtility.LoadPrefabContents(path);
+                    try
+                    {
+                        variant = so.GetComponent<CityBuildingVariant>();
+                        if (variant == null) variant = so.AddComponent<CityBuildingVariant>();
+                        variant.Footprint = footprint;
+                        if (string.IsNullOrEmpty(variant.TypeId) || variant.TypeId == "Default")
+                            variant.TypeId = so.name;
+                        variant.IsOpenFacility = facility;
+                        if (variant.Weight < 0.01f) variant.Weight = 1f;
+
+                        var marker = so.GetComponent<CityBlockMarker>();
+                        if (marker == null) marker = so.AddComponent<CityBlockMarker>();
+                        marker.Kind = facility ? CityBlockKind.OpenFacility : CityBlockKind.Building;
+                        marker.BuildingFootprint = footprint;
+                        marker.LayoutId = variant.TypeId;
+
+                        PrefabUtility.SaveAsPrefabAsset(so, path);
+                    }
+                    finally
+                    {
+                        PrefabUtility.UnloadPrefabContents(so);
+                    }
+                    variant = AssetDatabase.LoadAssetAtPath<GameObject>(path)
+                        ?.GetComponent<CityBuildingVariant>();
+                }
+
+                if (variant == null) continue;
+                variant.Footprint = footprint;
+                variant.IsOpenFacility = facility;
+
+                if (facility) catalog.OpenFacilities.Add(variant);
+                else
+                {
+                    switch (footprint)
+                    {
+                        case CityBuildingFootprint.B1x1: catalog.Buildings1x1.Add(variant); break;
+                        case CityBuildingFootprint.B2x1: catalog.Buildings2x1.Add(variant); break;
+                        case CityBuildingFootprint.B1x2: catalog.Buildings1x2.Add(variant); break;
+                        case CityBuildingFootprint.B2x2: catalog.Buildings2x2.Add(variant); break;
+                        case CityBuildingFootprint.B3x1: catalog.Buildings3x1.Add(variant); break;
+                        case CityBuildingFootprint.B1x3: catalog.Buildings1x3.Add(variant); break;
+                    }
+                }
+                added++;
+            }
+            return added;
+        }
+
         [MenuItem("Game/City Map/Create Lot Manager In Scene")]
         public static void CreateLotManagerInScene()
         {

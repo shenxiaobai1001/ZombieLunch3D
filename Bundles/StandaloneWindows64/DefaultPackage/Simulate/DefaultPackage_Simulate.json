@@ -8,7 +8,7 @@
     "BuildPipeline": "EditorSimulateBuildPipeline",
     "PackageName": "DefaultPackage",
     "PackageVersion": "Simulate",
-    "PackageNote": "2026/12/4 10:29:17",
+    "PackageNote": "2026/12/4 17:50:40",
     "AssetList": [
         {
             "Address": "",
@@ -652,7 +652,7 @@
         },
         {
             "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B1x1/1Build1x1.prefab",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/Building_B1x1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
             "BundleID": 9,
@@ -660,7 +660,7 @@
         },
         {
             "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B1x1/Building_B1x1_Clinic.prefab",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/Building_B1x2.prefab",
             "AssetGUID": "",
             "AssetTags": [],
             "BundleID": 9,
@@ -668,7 +668,7 @@
         },
         {
             "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B1x1/Building_B1x1_Garage.prefab",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/Building_B1x3.prefab",
             "AssetGUID": "",
             "AssetTags": [],
             "BundleID": 9,
@@ -676,7 +676,7 @@
         },
         {
             "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B1x1/Building_B1x1_House.prefab",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/Building_B2x1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
             "BundleID": 9,
@@ -684,7 +684,7 @@
         },
         {
             "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B1x1/Building_B1x1_Kiosk.prefab",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/Building_B2x2.prefab",
             "AssetGUID": "",
             "AssetTags": [],
             "BundleID": 9,
@@ -692,7 +692,7 @@
         },
         {
             "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B1x1/Building_B1x1_Shop.prefab",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/Building_B3x1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
             "BundleID": 9,
@@ -700,7 +700,7 @@
         },
         {
             "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B1x2/1Build1x2.prefab",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Lots/Lot_1x1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
             "BundleID": 10,
@@ -708,7 +708,7 @@
         },
         {
             "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B1x2/Building_B1x2_FactoryWing.prefab",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Lots/Lot_1x2.prefab",
             "AssetGUID": "",
             "AssetTags": [],
             "BundleID": 10,
@@ -716,7 +716,7 @@
         },
         {
             "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B1x2/Building_B1x2_SchoolWing.prefab",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Lots/Lot_1x3.prefab",
             "AssetGUID": "",
             "AssetTags": [],
             "BundleID": 10,
@@ -724,7 +724,7 @@
         },
         {
             "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B1x2/Building_B1x2_TownhouseRow.prefab",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Lots/Lot_2x1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
             "BundleID": 10,
@@ -732,122 +732,18 @@
         },
         {
             "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B1x3/Building_B1x3_OfficeStack.prefab",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Lots/Lot_2x2.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 11,
+            "BundleID": 10,
             "DependBundleIDs": []
         },
         {
             "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B1x3/Building_B1x3_TowerStrip.prefab",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Lots/Lot_3x1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 11,
-            "DependBundleIDs": []
-        },
-        {
-            "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B2x1/1Build2×1.prefab",
-            "AssetGUID": "",
-            "AssetTags": [],
-            "BundleID": 12,
-            "DependBundleIDs": []
-        },
-        {
-            "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B2x1/Building_B2x1_Barracks.prefab",
-            "AssetGUID": "",
-            "AssetTags": [],
-            "BundleID": 12,
-            "DependBundleIDs": []
-        },
-        {
-            "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B2x1/Building_B2x1_StripMall.prefab",
-            "AssetGUID": "",
-            "AssetTags": [],
-            "BundleID": 12,
-            "DependBundleIDs": []
-        },
-        {
-            "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B2x1/Building_B2x1_Warehouse.prefab",
-            "AssetGUID": "",
-            "AssetTags": [],
-            "BundleID": 12,
-            "DependBundleIDs": []
-        },
-        {
-            "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B2x2/Building_B2x2_Apartment.prefab",
-            "AssetGUID": "",
-            "AssetTags": [],
-            "BundleID": 13,
-            "DependBundleIDs": []
-        },
-        {
-            "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B2x2/Building_B2x2_Hospital.prefab",
-            "AssetGUID": "",
-            "AssetTags": [],
-            "BundleID": 13,
-            "DependBundleIDs": []
-        },
-        {
-            "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B2x2/Building_B2x2_Mall.prefab",
-            "AssetGUID": "",
-            "AssetTags": [],
-            "BundleID": 13,
-            "DependBundleIDs": []
-        },
-        {
-            "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B3x1/Building_B3x1_LongBlock.prefab",
-            "AssetGUID": "",
-            "AssetTags": [],
-            "BundleID": 14,
-            "DependBundleIDs": []
-        },
-        {
-            "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Buildings/B3x1/Building_B3x1_MarketHall.prefab",
-            "AssetGUID": "",
-            "AssetTags": [],
-            "BundleID": 14,
-            "DependBundleIDs": []
-        },
-        {
-            "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Facilities/Facility_Garden.prefab",
-            "AssetGUID": "",
-            "AssetTags": [],
-            "BundleID": 15,
-            "DependBundleIDs": []
-        },
-        {
-            "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Facilities/Facility_Parking.prefab",
-            "AssetGUID": "",
-            "AssetTags": [],
-            "BundleID": 15,
-            "DependBundleIDs": []
-        },
-        {
-            "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Facilities/Facility_Playground.prefab",
-            "AssetGUID": "",
-            "AssetTags": [],
-            "BundleID": 15,
-            "DependBundleIDs": []
-        },
-        {
-            "Address": "",
-            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Facilities/Facility_Plaza.prefab",
-            "AssetGUID": "",
-            "AssetTags": [],
-            "BundleID": 15,
+            "BundleID": 10,
             "DependBundleIDs": []
         },
         {
@@ -860,10 +756,42 @@
         },
         {
             "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Roads/Corridor.prefab",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 11,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Roads/Road_H.prefab",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 11,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Roads/Road_V.prefab",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 11,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Roads/Road_X.prefab",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 11,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/_GENERATED.txt",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 16,
+            "BundleID": 12,
             "DependBundleIDs": []
         },
         {
@@ -871,7 +799,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Buildings/Ref_Building_B1x1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 17,
+            "BundleID": 13,
             "DependBundleIDs": []
         },
         {
@@ -879,7 +807,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Buildings/Ref_Building_B1x2.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 17,
+            "BundleID": 13,
             "DependBundleIDs": []
         },
         {
@@ -887,7 +815,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Buildings/Ref_Building_B1x3.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 17,
+            "BundleID": 13,
             "DependBundleIDs": []
         },
         {
@@ -895,7 +823,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Buildings/Ref_Building_B2x1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 17,
+            "BundleID": 13,
             "DependBundleIDs": []
         },
         {
@@ -903,7 +831,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Buildings/Ref_Building_B2x2.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 17,
+            "BundleID": 13,
             "DependBundleIDs": []
         },
         {
@@ -911,7 +839,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Buildings/Ref_Building_B3x1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 17,
+            "BundleID": 13,
             "DependBundleIDs": []
         },
         {
@@ -919,7 +847,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Lots/Ref_LotPad_1x1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 18,
+            "BundleID": 14,
             "DependBundleIDs": []
         },
         {
@@ -927,7 +855,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Lots/Ref_LotPad_1x2.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 18,
+            "BundleID": 14,
             "DependBundleIDs": []
         },
         {
@@ -935,7 +863,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Lots/Ref_LotPad_1x3.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 18,
+            "BundleID": 14,
             "DependBundleIDs": []
         },
         {
@@ -943,7 +871,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Lots/Ref_LotPad_2x1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 18,
+            "BundleID": 14,
             "DependBundleIDs": []
         },
         {
@@ -951,7 +879,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Lots/Ref_LotPad_2x2.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 18,
+            "BundleID": 14,
             "DependBundleIDs": []
         },
         {
@@ -959,7 +887,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Lots/Ref_LotPad_3x1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 18,
+            "BundleID": 14,
             "DependBundleIDs": []
         },
         {
@@ -967,7 +895,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Roads/Ref_Corridor_Strip.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 19,
+            "BundleID": 15,
             "DependBundleIDs": []
         },
         {
@@ -975,7 +903,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Roads/Ref_Road_H_AlongLot1x1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 19,
+            "BundleID": 15,
             "DependBundleIDs": []
         },
         {
@@ -983,7 +911,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Roads/Ref_Road_Intersection_12x12.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 19,
+            "BundleID": 15,
             "DependBundleIDs": []
         },
         {
@@ -991,7 +919,15 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/ScaleRefs/Roads/Ref_Road_V_AlongLot1x1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 19,
+            "BundleID": 15,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/CityMap/Textures/Tile_White.png",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 16,
             "DependBundleIDs": []
         },
         {
@@ -999,7 +935,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Common/FanBadge.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 20,
+            "BundleID": 17,
             "DependBundleIDs": []
         },
         {
@@ -1007,7 +943,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Common/FanBadgeSprites/FanBadge_CircleMask.png",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 21,
+            "BundleID": 18,
             "DependBundleIDs": []
         },
         {
@@ -1015,7 +951,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Common/FanBadgeSprites/FanBadge_DefaultAvatar.png",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 21,
+            "BundleID": 18,
             "DependBundleIDs": []
         },
         {
@@ -1023,7 +959,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Item/Blood1.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 22,
+            "BundleID": 19,
             "DependBundleIDs": []
         },
         {
@@ -1031,7 +967,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Item/Blood2.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 22,
+            "BundleID": 19,
             "DependBundleIDs": []
         },
         {
@@ -1039,7 +975,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Item/Bullet.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 22,
+            "BundleID": 19,
             "DependBundleIDs": []
         },
         {
@@ -1047,7 +983,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Item/ShotFire.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 22,
+            "BundleID": 19,
             "DependBundleIDs": []
         },
         {
@@ -1055,7 +991,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Plant/Plant_Cherry.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 23,
+            "BundleID": 20,
             "DependBundleIDs": []
         },
         {
@@ -1063,7 +999,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Plant/Plant_IcePeaBullet.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 23,
+            "BundleID": 20,
             "DependBundleIDs": []
         },
         {
@@ -1071,7 +1007,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Plant/Plant_IcePeaShooter.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 23,
+            "BundleID": 20,
             "DependBundleIDs": []
         },
         {
@@ -1079,7 +1015,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Plant/Plant_Nut.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 23,
+            "BundleID": 20,
             "DependBundleIDs": []
         },
         {
@@ -1087,7 +1023,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Plant/Plant_Papper.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 23,
+            "BundleID": 20,
             "DependBundleIDs": []
         },
         {
@@ -1095,7 +1031,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Plant/Plant_PeaBullet.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 23,
+            "BundleID": 20,
             "DependBundleIDs": []
         },
         {
@@ -1103,7 +1039,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Plant/Plant_PeaShooter.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 23,
+            "BundleID": 20,
             "DependBundleIDs": []
         },
         {
@@ -1111,7 +1047,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Plant/Plant_Soil.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 23,
+            "BundleID": 20,
             "DependBundleIDs": []
         },
         {
@@ -1119,7 +1055,15 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Plant/Plant_SunFlower.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 23,
+            "BundleID": 20,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Plant/Plant_SunPickup.prefab",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 20,
             "DependBundleIDs": []
         },
         {
@@ -1127,7 +1071,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Plant/PlantFx_Cherry.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 23,
+            "BundleID": 20,
             "DependBundleIDs": []
         },
         {
@@ -1135,7 +1079,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Plant/PlantFx_Papper.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 23,
+            "BundleID": 20,
             "DependBundleIDs": []
         },
         {
@@ -1143,7 +1087,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Player/DaiFu.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 24,
+            "BundleID": 21,
             "DependBundleIDs": []
         },
         {
@@ -1151,7 +1095,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Player/Player2D.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 24,
+            "BundleID": 21,
             "DependBundleIDs": []
         },
         {
@@ -1159,7 +1103,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Player/Player2DBullet.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 24,
+            "BundleID": 21,
             "DependBundleIDs": []
         },
         {
@@ -1167,7 +1111,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Player/WorkMan.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 24,
+            "BundleID": 21,
             "DependBundleIDs": []
         },
         {
@@ -1175,7 +1119,23 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Zombie/BossFireBall.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 25,
+            "BundleID": 22,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Zombie/BossFx_FireBall.prefab",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 22,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Zombie/BossFx_IceBall.prefab",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 22,
             "DependBundleIDs": []
         },
         {
@@ -1183,7 +1143,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Zombie/BossIceBall.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 25,
+            "BundleID": 22,
             "DependBundleIDs": []
         },
         {
@@ -1191,7 +1151,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Zombie/Zombie_Allstar.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 25,
+            "BundleID": 22,
             "DependBundleIDs": []
         },
         {
@@ -1199,7 +1159,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Zombie/Zombie_Ball.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 25,
+            "BundleID": 22,
             "DependBundleIDs": []
         },
         {
@@ -1207,7 +1167,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Zombie/Zombie_Boss.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 25,
+            "BundleID": 22,
             "DependBundleIDs": []
         },
         {
@@ -1215,7 +1175,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Zombie/Zombie_Giant.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 25,
+            "BundleID": 22,
             "DependBundleIDs": []
         },
         {
@@ -1223,7 +1183,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Zombie/Zombie_Icecar.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 25,
+            "BundleID": 22,
             "DependBundleIDs": []
         },
         {
@@ -1231,7 +1191,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Game/Zombie/Zombie_Normal.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 25,
+            "BundleID": 22,
             "DependBundleIDs": []
         },
         {
@@ -1239,7 +1199,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Mod/DanmakuFunc/FrenchFriesNumber.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 27,
+            "BundleID": 24,
             "DependBundleIDs": []
         },
         {
@@ -1247,7 +1207,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Mod/DanmakuFunc/LockKitchen.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 27,
+            "BundleID": 24,
             "DependBundleIDs": []
         },
         {
@@ -1255,7 +1215,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Mod/DanmakuFunc/UILockScreen.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 27,
+            "BundleID": 24,
             "DependBundleIDs": []
         },
         {
@@ -1263,7 +1223,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Mod/ModObjectsMd.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 26,
+            "BundleID": 23,
             "DependBundleIDs": []
         },
         {
@@ -1271,7 +1231,23 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/Mod/ModVideoPlayer.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 26,
+            "BundleID": 23,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/Card.prefab",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 25,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/UICard.prefab",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 25,
             "DependBundleIDs": []
         },
         {
@@ -1279,7 +1255,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/UICustomText.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 28,
+            "BundleID": 25,
             "DependBundleIDs": []
         },
         {
@@ -1287,7 +1263,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/UIGameSettings.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 28,
+            "BundleID": 25,
             "DependBundleIDs": []
         },
         {
@@ -1295,7 +1271,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/UIGold.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 28,
+            "BundleID": 25,
             "DependBundleIDs": []
         },
         {
@@ -1303,7 +1279,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/UIOeder.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 28,
+            "BundleID": 25,
             "DependBundleIDs": []
         },
         {
@@ -1311,7 +1287,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/UIPlayerState.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 28,
+            "BundleID": 25,
             "DependBundleIDs": []
         },
         {
@@ -1319,7 +1295,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/UIRankList.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 28,
+            "BundleID": 25,
             "DependBundleIDs": []
         },
         {
@@ -1327,7 +1303,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/UISight.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 28,
+            "BundleID": 25,
             "DependBundleIDs": []
         },
         {
@@ -1335,7 +1311,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/UITargetOeder.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 28,
+            "BundleID": 25,
             "DependBundleIDs": []
         },
         {
@@ -1343,7 +1319,7 @@
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/UIWeapon.prefab",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 28,
+            "BundleID": 25,
             "DependBundleIDs": []
         },
         {
@@ -1351,7 +1327,7 @@
             "AssetPath": "Assets/Game/Scenes/123Guan.unity",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 29,
+            "BundleID": 26,
             "DependBundleIDs": []
         },
         {
@@ -1359,7 +1335,7 @@
             "AssetPath": "Assets/Game/Scenes/InitScence.unity",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 29,
+            "BundleID": 26,
             "DependBundleIDs": []
         },
         {
@@ -1367,7 +1343,7 @@
             "AssetPath": "Assets/Game/Scenes/Main.unity",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 29,
+            "BundleID": 26,
             "DependBundleIDs": []
         },
         {
@@ -1375,7 +1351,7 @@
             "AssetPath": "Assets/Game/Scenes/StartScence.unity",
             "AssetGUID": "",
             "AssetTags": [],
-            "BundleID": 29,
+            "BundleID": 26,
             "DependBundleIDs": []
         }
     ],
@@ -1455,7 +1431,7 @@
             "UnityCRC": 0,
             "FileHash": "8c0f5560336c0e7a649a18f86747aa68",
             "FileCRC": "00000000",
-            "FileSize": 25137,
+            "FileSize": 28457,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
@@ -1465,77 +1441,37 @@
             "UnityCRC": 0,
             "FileHash": "30c0afba769c49347cb264b35034cf96",
             "FileCRC": "00000000",
-            "FileSize": 938,
+            "FileSize": 1200,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
         },
         {
-            "BundleName": "defaultpackage_assets_game_resources_moved_prefabs_game_citymap_buildings_b1x1.bundle",
+            "BundleName": "defaultpackage_assets_game_resources_moved_prefabs_game_citymap_buildings.bundle",
             "UnityCRC": 0,
-            "FileHash": "ab3835957cb97c5f775977faa0f356d6",
+            "FileHash": "4b2e6a856f2f1d969629f4a89e10d5c2",
             "FileCRC": "00000000",
-            "FileSize": 170138,
+            "FileSize": 43465,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
         },
         {
-            "BundleName": "defaultpackage_assets_game_resources_moved_prefabs_game_citymap_buildings_b1x2.bundle",
+            "BundleName": "defaultpackage_assets_game_resources_moved_prefabs_game_citymap_lots.bundle",
             "UnityCRC": 0,
-            "FileHash": "0b28f8eb6e414e474588cd99cade8207",
+            "FileHash": "21a04b2360221ebe2d40d7dcafc451cf",
             "FileCRC": "00000000",
-            "FileSize": 1276752,
+            "FileSize": 33139,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
         },
         {
-            "BundleName": "defaultpackage_assets_game_resources_moved_prefabs_game_citymap_buildings_b1x3.bundle",
+            "BundleName": "defaultpackage_assets_game_resources_moved_prefabs_game_citymap_roads.bundle",
             "UnityCRC": 0,
-            "FileHash": "5c8e1d90f146053423b2d20c4b4705aa",
+            "FileHash": "f6f16d471286a37ee070389965f6cdd2",
             "FileCRC": "00000000",
-            "FileSize": 9377,
-            "Encrypted": false,
-            "Tags": [],
-            "DependBundleIDs": []
-        },
-        {
-            "BundleName": "defaultpackage_assets_game_resources_moved_prefabs_game_citymap_buildings_b2x1.bundle",
-            "UnityCRC": 0,
-            "FileHash": "329decfcd62ed02964ae59958bd502e3",
-            "FileCRC": "00000000",
-            "FileSize": 387228,
-            "Encrypted": false,
-            "Tags": [],
-            "DependBundleIDs": []
-        },
-        {
-            "BundleName": "defaultpackage_assets_game_resources_moved_prefabs_game_citymap_buildings_b2x2.bundle",
-            "UnityCRC": 0,
-            "FileHash": "8e9ab6129e363ee150f5256a5516d87b",
-            "FileCRC": "00000000",
-            "FileSize": 14037,
-            "Encrypted": false,
-            "Tags": [],
-            "DependBundleIDs": []
-        },
-        {
-            "BundleName": "defaultpackage_assets_game_resources_moved_prefabs_game_citymap_buildings_b3x1.bundle",
-            "UnityCRC": 0,
-            "FileHash": "4933960e9d80602d8df29b90fea27f37",
-            "FileCRC": "00000000",
-            "FileSize": 9369,
-            "Encrypted": false,
-            "Tags": [],
-            "DependBundleIDs": []
-        },
-        {
-            "BundleName": "defaultpackage_assets_game_resources_moved_prefabs_game_citymap_facilities.bundle",
-            "UnityCRC": 0,
-            "FileHash": "47f4e4a0be84ecd81d424ede4e069499",
-            "FileCRC": "00000000",
-            "FileSize": 13926,
+            "FileSize": 22089,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
@@ -1555,7 +1491,7 @@
             "UnityCRC": 0,
             "FileHash": "c1cd8e1af06cca91f2d47270417a0f41",
             "FileCRC": "00000000",
-            "FileSize": 40911,
+            "FileSize": 43401,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
@@ -1565,7 +1501,7 @@
             "UnityCRC": 0,
             "FileHash": "5a33f493d54d4dc9000d6d9ba38317df",
             "FileCRC": "00000000",
-            "FileSize": 40829,
+            "FileSize": 33148,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
@@ -1575,7 +1511,17 @@
             "UnityCRC": 0,
             "FileHash": "68862c10d42483ad4d7653cf3e58365a",
             "FileCRC": "00000000",
-            "FileSize": 27293,
+            "FileSize": 22208,
+            "Encrypted": false,
+            "Tags": [],
+            "DependBundleIDs": []
+        },
+        {
+            "BundleName": "defaultpackage_assets_game_resources_moved_prefabs_game_citymap_textures.bundle",
+            "UnityCRC": 0,
+            "FileHash": "392a1ae79429fd23c1bf967608f54252",
+            "FileCRC": "00000000",
+            "FileSize": 107,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
@@ -1615,7 +1561,7 @@
             "UnityCRC": 0,
             "FileHash": "02df11aba3fdc0070ad294a186bca65a",
             "FileCRC": "00000000",
-            "FileSize": 195840,
+            "FileSize": 219780,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
@@ -1625,7 +1571,7 @@
             "UnityCRC": 0,
             "FileHash": "1b6f10e820fa1a72232100a61111354c",
             "FileCRC": "00000000",
-            "FileSize": 463589,
+            "FileSize": 461589,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
@@ -1635,7 +1581,7 @@
             "UnityCRC": 0,
             "FileHash": "b041d47362f2b18bd8977dd7e76a52c8",
             "FileCRC": "00000000",
-            "FileSize": 457663,
+            "FileSize": 492637,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
@@ -1665,7 +1611,7 @@
             "UnityCRC": 0,
             "FileHash": "e9b7420b739b4b8c7cd032b759618a12",
             "FileCRC": "00000000",
-            "FileSize": 257391,
+            "FileSize": 271169,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
@@ -1675,7 +1621,7 @@
             "UnityCRC": 0,
             "FileHash": "fcfd4f52d0cf59142bda88f7c05b6872",
             "FileCRC": "00000000",
-            "FileSize": 6957484,
+            "FileSize": 6961180,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []

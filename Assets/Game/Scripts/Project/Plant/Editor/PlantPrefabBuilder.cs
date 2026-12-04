@@ -178,6 +178,7 @@ namespace Game.Plant.Editor
             // 强制写回，避免场景里仍是 None
             mgr.PrefabCherryFx = LoadPrefab("PlantFx_Cherry");
             mgr.PrefabPapperFx = LoadPrefab("PlantFx_Papper");
+            mgr.PrefabSunPickup = LoadPrefab("Plant_SunPickup");
 
             var player = Object.FindObjectOfType<Game.Player2D.Player2DController>();
             if (player != null) mgr.Player = player.transform;
@@ -232,6 +233,7 @@ namespace Game.Plant.Editor
                 agent.AnimSet = anim;
                 agent.BodyRenderer = bodySr;
                 agent.HurtCollider = col;
+                Game.Common.Editor.AnimShadowPrefabBuilder.AttachTo(go, bodySr);
 
                 string path = $"{PrefabDir}/{prefabName}.prefab";
                 PrefabUtility.SaveAsPrefabAsset(go, path);
@@ -274,6 +276,7 @@ namespace Game.Plant.Editor
                 agent.AnimSet = anim;
                 agent.BodyRenderer = bodySr;
                 agent.HurtCollider = col;
+                Game.Common.Editor.AnimShadowPrefabBuilder.AttachTo(go, bodySr);
 
                 string path = $"{PrefabDir}/{prefabName}.prefab";
                 PrefabUtility.SaveAsPrefabAsset(go, path);
@@ -321,6 +324,7 @@ namespace Game.Plant.Editor
                 agent.AnimSet = anim;
                 agent.BodyRenderer = bodySr;
                 agent.HurtCollider = col;
+                Game.Common.Editor.AnimShadowPrefabBuilder.AttachTo(go, bodySr);
 
                 string path = $"{PrefabDir}/Plant_Nut.prefab";
                 PrefabUtility.SaveAsPrefabAsset(go, path);
@@ -364,6 +368,7 @@ namespace Game.Plant.Editor
                 agent.AnimSet = anim;
                 agent.BodyRenderer = bodySr;
                 agent.HurtCollider = col;
+                Game.Common.Editor.AnimShadowPrefabBuilder.AttachTo(go, bodySr);
 
                 string path = $"{PrefabDir}/Plant_SunFlower.prefab";
                 PrefabUtility.SaveAsPrefabAsset(go, path);

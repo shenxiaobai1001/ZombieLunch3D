@@ -59,10 +59,17 @@ namespace Game.Plant
         [Header("坚果嘲讽")]
         public float TauntRadius = 7f;
 
-        [Header("太阳花治疗")]
+        [Header("花费（阳光）")]
+        [Tooltip("种植消耗的阳光，经典 PvZ 数值")]
+        public int SunCost = 100;
+
+        [Header("太阳花产阳光")]
         public float HealRadius = 4.5f;
         public float HealAmount = 2f;
+        [Tooltip("产阳光间隔（秒）")]
         public float HealInterval = 2.5f;
+        [Tooltip("每次掉落增加的阳光")]
+        public int SunProduceAmount = 25;
 
         [Header("动画帧率")]
         public float IdleAnimFps = 10f;
@@ -83,6 +90,7 @@ namespace Game.Plant
                     t.BulletDamage = 1f;
                     t.BulletVisualScale = 8f;
                     t.BulletHitRadius = 0.55f;
+                    t.SunCost = 100;
                     break;
                 case PlantType.IcePeaShooter:
                     t.MaxHp = 12f;
@@ -91,6 +99,7 @@ namespace Game.Plant
                     t.BulletDamage = 1f;
                     t.BulletVisualScale = 8f;
                     t.BulletHitRadius = 0.55f;
+                    t.SunCost = 175;
                     break;
                 case PlantType.Cherry:
                     // 血量占位；实际免疫伤害，动画播完再引爆
@@ -100,29 +109,36 @@ namespace Game.Plant
                     t.CherryFxScale = 1.35f;
                     t.BoomFxAnimFps = 16f;
                     t.TriggerAnimFps = 10f;
+                    t.SunCost = 150;
                     break;
                 case PlantType.Papper:
                     t.MaxHp = 99f;
-                    t.BoomDamage = 5f;
+                    t.BoomDamage = 5f; // 正好秒杀满血普通僵尸
+                    t.PapperHalfWidth = 0.85f;
+                    t.PapperHalfLength = 12f;
                     t.PapperFxCount = 7;
                     t.PapperFxHitRadius = 1.1f;
                     t.PapperFxScale = 1.1f;
                     t.BoomFxAnimFps = 14f;
                     t.TriggerAnimFps = 10f;
+                    t.SunCost = 125;
                     break;
                 case PlantType.Nut:
                     t.MaxHp = 40f;
                     t.Radius = 0.7f;
                     t.TauntRadius = 7f;
                     t.MoveSpeed = 0f;
+                    t.SunCost = 50;
                     break;
                 case PlantType.SunFlower:
                     t.MaxHp = 10f;
                     t.HealRadius = 4.5f;
                     t.HealAmount = 2f;
-                    t.HealInterval = 2.5f;
+                    t.HealInterval = 10f;
+                    t.SunProduceAmount = 25;
                     t.MoveSpeed = 5.5f;
                     t.FollowStopDistance = 1.8f;
+                    t.SunCost = 50;
                     break;
             }
             return t;

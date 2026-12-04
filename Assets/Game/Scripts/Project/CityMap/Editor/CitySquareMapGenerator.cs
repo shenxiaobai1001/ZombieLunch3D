@@ -38,9 +38,12 @@ namespace Game.CityMap.Editor
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             EditorGUILayout.LabelField("程序化正方形地图", EditorStyles.boldLabel);
             EditorGUILayout.HelpBox(
-                "用 CityMap/Buildings·Lots·Roads 纯色图块铺一张可环绕的随机方图。\n" +
-                "环绕拓扑：只铺东/北侧马路，西/南边不铺路——接缝时对面的东/北路刚好补上，不会双倍路宽。\n" +
-                "满意后「存为预制体」，再在 CityLotManager 切到 FixedWrapMap。",
+                "流程：\n" +
+                "1) 把建筑预制体放到 CityMap/Buildings/B1x1·B2x1·B1x2·B2x2·B3x1·B1x3\n" +
+                "2) 菜单 Game → City Map → Refresh Catalog From Building Folders\n" +
+                "3) 本窗口「在当前场景生成地图」→「存为预制体」→ 赋给 CityLotManager(FixedWrapMap)\n\n" +
+                "马路/地块仍用纯色图块；建筑会实例化 Catalog 里的预制体。\n" +
+                "若 Catalog 为空，才会回退纯色建筑占位。",
                 MessageType.Info);
 
             _mapSize = EditorGUILayout.FloatField("地图边长 (米)", _mapSize);
@@ -320,6 +323,7 @@ namespace Game.CityMap.Editor
                 filler.Catalog = CityBuildingCatalog.Load();
                 filler.Seed = Hash(_seed, gx, gy, 11);
                 filler.FillOnAwake = false;
+                // Catalog 有真实建筑时用预制体；没有才回退纯色
                 filler.UseScaleRefPrefabs = true;
                 filler.Fill();
 
