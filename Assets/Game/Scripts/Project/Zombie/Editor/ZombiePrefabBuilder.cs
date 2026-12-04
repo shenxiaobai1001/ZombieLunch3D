@@ -111,10 +111,12 @@ namespace Game.Zombie.Editor
             EnsureFolder(PrefabDir);
             CreateCircleBallPrefab("BossIceBall", new Color(0.45f, 0.85f, 1f, 1f));
             CreateCircleBallPrefab("BossFireBall", new Color(1f, 0.35f, 0.15f, 1f));
+            BossBallHitFxPrefabBuilder.BuildAll(showDialog: false);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             EditorUtility.DisplayDialog("Boss Balls",
-                $"已生成占位球预制体：\n{PrefabDir}/BossIceBall.prefab\n{PrefabDir}/BossFireBall.prefab",
+                $"已生成球预制体与消失特效：\n{PrefabDir}/BossIceBall.prefab\n{PrefabDir}/BossFireBall.prefab\n" +
+                $"{PrefabDir}/BossFx_IceBall.prefab\n{PrefabDir}/BossFx_FireBall.prefab",
                 "OK");
         }
 
@@ -289,6 +291,8 @@ namespace Game.Zombie.Editor
             mgr.PrefabBoss = LoadPrefab("Zombie_Boss");
             mgr.PrefabBossIceBall = LoadPrefab("BossIceBall");
             mgr.PrefabBossFireBall = LoadPrefab("BossFireBall");
+            mgr.PrefabBossIceHitFx = LoadPrefab("BossFx_IceBall");
+            mgr.PrefabBossFireHitFx = LoadPrefab("BossFx_FireBall");
 
             var player = Object.FindObjectOfType<Game.Player2D.Player2DController>();
             if (player != null) mgr.Player = player.transform;
@@ -393,6 +397,7 @@ namespace Game.Zombie.Editor
                 agent.LegRenderer = legSr;
                 agent.HurtCollider = col;
                 agent.BodyProxy = proxy;
+                Game.Common.Editor.AnimShadowPrefabBuilder.AttachTo(go, bodySr, def.HasLegs ? legSr : null);
 
                 string path = $"{PrefabDir}/{def.PrefabName}.prefab";
                 PrefabUtility.SaveAsPrefabAsset(go, path);

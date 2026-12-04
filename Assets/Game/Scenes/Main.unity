@@ -122,6 +122,108 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1001 &193985097
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1437763014}
+    m_Modifications:
+    - target: {fileID: 8200112233445566771, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_Name
+      value: UICard
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+--- !u!224 &193985098 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 8200112233445566772, guid: 3a4b5c6d7e8f9012132435465768798a, type: 3}
+  m_PrefabInstance: {fileID: 193985097}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &279249180
 GameObject:
   m_ObjectHideFlags: 0
@@ -312,19 +414,22 @@ MonoBehaviour:
   SeparationSpacingY: 2
   SpawnSpacingX: 2.6
   SpawnSpacingY: 3.2
-  SurroundRingRadius: 0.95
+  SurroundRingRadius: 2.6
   ObstacleProbe: 0.85
   BuildingMask:
     serializedVersion: 2
     m_Bits: 4294967295
   KnockPauseChaseSpeed: 1.2
-  PlayerBodyRadius: 0.55
+  PlayerBodyRadius: 1.5
   PlayerZombieRadiusScale: 0.85
-  PlayerContactPadding: 0.55
-  PlantContactPadding: 0.5
+  PlayerContactPadding: 1
+  PlayerMinKeepOut: 2.9
+  PlantContactPadding: 0.85
+  PlantContactRadiusScale: 4.8
+  PlantMinContactRadius: 2.325
   PlayerPushMul: 0.85
-  PlayerSeparationIterations: 2
-  PlantSeparationIterations: 2
+  PlayerSeparationIterations: 4
+  PlantSeparationIterations: 3
   NearPhysicsRange: 32
   ActiveSimRange: 56
   FarUpdateStride: 3
@@ -569,6 +674,9 @@ MonoBehaviour:
     AnimFps: 3
   AttackAnimSpeedScale: 3
   _legacyTuneMerged: 1
+  IceSlowMul: 0.5
+  ShowContactDebug: 1
+  IceSlowDuration: 3
   CrushPlayerRadius: 0.4
   BossSkillCooldown: 3.2
   BossAtk2Chance: 0.45
@@ -578,7 +686,11 @@ MonoBehaviour:
   BossBallHitRadius: 0.45
   PrefabBossIceBall: {fileID: 8423479587010324484, guid: 59831ecc17be18f4f8b712b31aff50b6, type: 3}
   PrefabBossFireBall: {fileID: 8227605939210887856, guid: 04257bc4ab7d69d4b8fcd324b0da7dba, type: 3}
+  PrefabBossIceHitFx: {fileID: 11001, guid: a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1, type: 3}
+  PrefabBossFireHitFx: {fileID: 11001, guid: f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6, type: 3}
+  BossBallHitFxScale: 1
   SfxBossBall: Game/Zombie/bossboulderattack
+  SfxBossBallHit: Game/Plant/jalapeno
   SfxBossSpawn: Game/Zombie/gargantuar_thump
   SfxBossSpawnPop: Game/Zombie/imp
   SfxBossDeath: Game/Zombie/bossexplosion
@@ -689,7 +801,7 @@ MonoBehaviour:
   BulletPoolPreload: 24
   ShotFirePoolPreload: 8
   BloodPoolPreload: 16
-  MeleeDamage: 2
+  MeleeDamage: 10
   MeleeKnockback: 8.5
   KnockbackForce: 7.5
   KnockbackDamping: 5.5
@@ -904,6 +1016,7 @@ RectTransform:
   - {fileID: 451077548699759440}
   - {fileID: 5272221921445773965}
   - {fileID: 2195027168504921095}
+  - {fileID: 193985098}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -956,6 +1069,7 @@ MonoBehaviour:
   PrefabIcePeaBullet: {fileID: 0}
   PrefabCherryFx: {fileID: 6321297848142006427, guid: 61a83ddc87814fd468dea3ab19c2847f, type: 3}
   PrefabPapperFx: {fileID: 1452063053115499034, guid: a69284e3469e7d94899fbad1c9e8380a, type: 3}
+  PrefabSunPickup: {fileID: 0}
   TunePea:
     Type: 0
     MaxHp: 12
@@ -984,9 +1098,11 @@ MonoBehaviour:
     PapperFxScale: 1.1
     BoomFxAnimFps: 16
     TauntRadius: 7
+    SunCost: 100
     HealRadius: 4.5
     HealAmount: 2
     HealInterval: 2.5
+    SunProduceAmount: 25
     IdleAnimFps: 1
     MoveAnimFps: 5
     AttackAnimFps: 12
@@ -1020,9 +1136,11 @@ MonoBehaviour:
     PapperFxScale: 1.1
     BoomFxAnimFps: 16
     TauntRadius: 7
+    SunCost: 175
     HealRadius: 4.5
     HealAmount: 2
     HealInterval: 2.5
+    SunProduceAmount: 25
     IdleAnimFps: 1
     MoveAnimFps: 5
     AttackAnimFps: 12
@@ -1056,9 +1174,11 @@ MonoBehaviour:
     PapperFxScale: 1.1
     BoomFxAnimFps: 16
     TauntRadius: 7
+    SunCost: 150
     HealRadius: 4.5
     HealAmount: 2
     HealInterval: 2.5
+    SunProduceAmount: 25
     IdleAnimFps: 6
     MoveAnimFps: 6
     AttackAnimFps: 6
@@ -1092,9 +1212,11 @@ MonoBehaviour:
     PapperFxScale: 1.1
     BoomFxAnimFps: 14
     TauntRadius: 7
+    SunCost: 125
     HealRadius: 4.5
     HealAmount: 2
     HealInterval: 2.5
+    SunProduceAmount: 25
     IdleAnimFps: 6
     MoveAnimFps: 6
     AttackAnimFps: 6
@@ -1128,9 +1250,11 @@ MonoBehaviour:
     PapperFxScale: 1.1
     BoomFxAnimFps: 16
     TauntRadius: 7
+    SunCost: 50
     HealRadius: 4.5
     HealAmount: 2
     HealInterval: 2.5
+    SunProduceAmount: 25
     IdleAnimFps: 5
     MoveAnimFps: 5
     AttackAnimFps: 5
@@ -1164,9 +1288,11 @@ MonoBehaviour:
     PapperFxScale: 1.1
     BoomFxAnimFps: 16
     TauntRadius: 7
+    SunCost: 50
     HealRadius: 4.5
     HealAmount: 2
-    HealInterval: 2.5
+    HealInterval: 10
+    SunProduceAmount: 25
     IdleAnimFps: 2
     MoveAnimFps: 2
     AttackAnimFps: 2
@@ -1189,8 +1315,11 @@ MonoBehaviour:
   FollowSepX: 2.4
   FollowSepY: 2.8
   FollowSepIterations: 3
-  PlayerKeepOut: 1.35
-  PlayerContactPadding: 0.35
+  PlayerKeepOut: 2.2
+  PlayerContactPadding: 0.55
+  PlantContactRadiusScale: 4.8
+  PlantMinContactRadius: 2.325
+  ShowContactDebug: 1
   BuildingMask:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -1262,13 +1391,13 @@ MonoBehaviour:
   Player: {fileID: 0}
   LayoutLibrary: {fileID: 11400000, guid: 9838ec1bd2bd7e346ae765f877c73489, type: 2}
   BuildingCatalog: {fileID: 11400000, guid: c68034558912cd6488bb5fd3395e4957, type: 2}
+  PlayMode: 0
+  FixedMapPrefab: {fileID: 0}
   EnableCityGeneration: 1
   AutoBootstrap2DScene: 1
   LotPadColor: {r: 0.75, g: 0.72, b: 0.65, a: 1}
   RoadColor: {r: 0.22, g: 0.22, b: 0.24, a: 1}
   CorridorColor: {r: 0.95, g: 0.85, b: 0.35, a: 1}
-  PlayMode: 0
-  FixedMapPrefab: {fileID: 0}
   UseScaleRefPrefabs: 1
   WorldSeed: 12345
   InitialRadiusCells: 2
@@ -1393,6 +1522,10 @@ PrefabInstance:
     - target: {fileID: 4505579549706370189, guid: b512323157b3cd44eb958a3cbc765865, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6530625781851685782, guid: b512323157b3cd44eb958a3cbc765865, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -75,10 +75,26 @@ namespace Game.Player2D
 
             ResolveAnimators();
             ResolveSpriteRenderers();
+            EnsurePlayerShadow();
             ApplyWeaponToAnimator(forcePose: true);
             PushBody(_aimDir, 0f, IdleAnimSpeed);
             PushLeg(_legDir, 0f, IdleAnimSpeed, _legBackwards);
             ApplyYSorting();
+        }
+
+        void EnsurePlayerShadow()
+        {
+            var shadow = GetComponent<Player2DShadow>();
+            if (shadow == null)
+                shadow = gameObject.AddComponent<Player2DShadow>();
+            shadow.enabled = true;
+            if (shadow.ShadowRoot == null)
+            {
+                var t = transform.Find("Shadow");
+                if (t != null) shadow.ShadowRoot = t;
+            }
+            if (shadow.ShadowRoot != null)
+                shadow.ShadowRoot.gameObject.SetActive(true);
         }
 
         void Start()
@@ -98,6 +114,7 @@ namespace Game.Player2D
                 var go = GameObject.Find("UISight");
                 if (go != null) go.AddComponent<UISight>();
             }
+            UICard.Ensure();
         }
 
         void DisableRedundantRootParts()

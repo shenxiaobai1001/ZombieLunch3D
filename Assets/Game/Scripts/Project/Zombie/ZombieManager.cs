@@ -58,7 +58,7 @@ namespace Game.Zombie
         [Tooltip("仅影响新生成占位；已刷出来的怪不改这个")]
         public float SpawnSpacingY = 4.0f;
         [Tooltip("贴近玩家时围成的环半径上限（实际环半径不会超过 AttackRange，且不会小于玩家占位）")]
-        public float SurroundRingRadius = 0.95f;
+        public float SurroundRingRadius = 2.6f;
         public float ObstacleProbe = 1.6f;
         public LayerMask BuildingMask = ~0;
         [Tooltip("击退速度高于此值时，本帧暂停追击位移，避免抵消击退")]
@@ -66,19 +66,25 @@ namespace Game.Zombie
 
         [Header("玩家/植物占位（像建筑一样不重叠）")]
         [Tooltip("玩家身体半径；僵尸中心不得进入占位圈（开车时由车体挡）")]
-        public float PlayerBodyRadius = 0.55f;
+        public float PlayerBodyRadius = 1.5f;
         [Tooltip("僵尸半径参与占位的倍率")]
         public float PlayerZombieRadiusScale = 0.85f;
         [Tooltip("玩家额外外壳，避免精灵被僵尸吞没")]
-        public float PlayerContactPadding = 0.55f;
+        public float PlayerContactPadding = 1.0f;
+        [Tooltip("玩家-僵尸占位最小中心距（精灵远大于逻辑半径）")]
+        public float PlayerMinKeepOut = 2.9f;
         [Tooltip("植物额外外壳，避免精灵被僵尸吞没")]
-        public float PlantContactPadding = 0.5f;
+        public float PlantContactPadding = 0.85f;
+        [Tooltip("植物逻辑半径 → 占位半径倍率（精灵远大于 HurtRadius）")]
+        public float PlantContactRadiusScale = 4.8f;
+        [Tooltip("植物占位最小半径")]
+        public float PlantMinContactRadius = 2.325f;
         [Tooltip("玩家朝僵尸挤时的额外推开系数（乘玩家速度）")]
         public float PlayerPushMul = 0.85f;
         [Tooltip("硬分离迭代次数（玩家-僵尸）")]
-        public int PlayerSeparationIterations = 2;
+        public int PlayerSeparationIterations = 4;
         [Tooltip("植物硬占位迭代次数")]
-        public int PlantSeparationIterations = 2;
+        public int PlantSeparationIterations = 3;
 
         [Header("性能 LOD")]
         [Tooltip("此距离内：Steer 绕障 + 强分离")]
@@ -122,6 +128,14 @@ namespace Game.Zombie
         [HideInInspector] public float AttackAnimSpeedScale = 3f;
         [SerializeField, HideInInspector] bool _legacyTuneMerged;
 
+        [Header("寒冰减速")]
+        [Tooltip("寒冰减速倍率（0.5=速度减半）")]
+        public float IceSlowMul = 0.5f;
+        [Tooltip("寒冰减速持续时间（秒）")]
+        public float IceSlowDuration = 3f;
+        [Tooltip("显示僵尸占位半径环")]
+        public bool ShowContactDebug = true;
+
         [Header("冰车碾压")]
         [Tooltip("接触判定 = 冰车 Radius + 该值；碰到玩家即持续掉血")]
         public float CrushPlayerRadius = 0.4f;
@@ -137,7 +151,14 @@ namespace Game.Zombie
         public float BossBallHitRadius = 0.45f;
         public GameObject PrefabBossIceBall;
         public GameObject PrefabBossFireBall;
+        public GameObject PrefabBossIceHitFx;
+        public GameObject PrefabBossFireHitFx;
+        [Tooltip("冰/火球消失特效缩放")]
+        public float BossBallHitFxScale = 1f;
+        [Tooltip("吐冰/火球：沿用僵王投石音")]
         public string SfxBossBall = "Game/Zombie/bossboulderattack";
+        [Tooltip("冰/火球爆炸：火爆辣椒音")]
+        public string SfxBossBallHit = "Game/Plant/jalapeno";
         public string SfxBossSpawn = "Game/Zombie/gargantuar_thump";
         [Tooltip("小怪落地/弹出时")]
         public string SfxBossSpawnPop = "Game/Zombie/imp";
@@ -196,11 +217,14 @@ namespace Game.Zombie
             public Vector2 Vel;
             public Vector2 KnockVel;
             public float FlashUntil;
+            public float SlowUntil;
             public int Dir;
             public float AnimTime;
             public float AtkCd;
             public float SkillElapsed;
             public bool SkillEventDone;
+            /// <summary>僵王技能循环：false=吐球，true=放小怪。</summary>
+            public bool BossNextAtk2;
             public float Radius;
             public ZombieAgent Agent;
             public string FanName;
@@ -376,6 +400,8 @@ namespace Game.Zombie
             // 分离可能把怪推进建筑/车，近距再推出（含显式车辆）
             ResolveBuildingsNear(playerPos);
             ResolveParkedCarsNear(playerPos);
+            // 建筑/车推出后再保证不盖住玩家（否则会被挤回中心）
+            ResolvePlayerSeparation(playerPos, dt);
             SyncAgents();
         }
 
@@ -397,6 +423,8 @@ namespace Game.Zombie
             if (PrefabBoss == null) PrefabBoss = TryLoadPrefab("Game/Zombie/Zombie_Boss");
             if (PrefabBossIceBall == null) PrefabBossIceBall = TryLoadPrefab("Game/Zombie/BossIceBall");
             if (PrefabBossFireBall == null) PrefabBossFireBall = TryLoadPrefab("Game/Zombie/BossFireBall");
+            if (PrefabBossIceHitFx == null) PrefabBossIceHitFx = TryLoadPrefab("Game/Zombie/BossFx_IceBall");
+            if (PrefabBossFireHitFx == null) PrefabBossFireHitFx = TryLoadPrefab("Game/Zombie/BossFx_FireBall");
             if (PrefabFanBadge == null) PrefabFanBadge = TryLoadPrefab("Game/Common/FanBadge");
 #if UNITY_EDITOR
             if (PrefabFanBadge == null)
@@ -424,6 +452,8 @@ namespace Game.Zombie
             PreloadOne(PrefabBoss);
             PreloadOne(PrefabBossIceBall);
             PreloadOne(PrefabBossFireBall);
+            PreloadOne(PrefabBossIceHitFx);
+            PreloadOne(PrefabBossFireHitFx);
             if (PrefabFanBadge != null)
                 SimplePool.Preload(PrefabFanBadge, 32);
         }
@@ -478,18 +508,14 @@ namespace Game.Zombie
             float bodyR = GetStats(type).Radius;
             int spawned = 0;
 
+            var roads = CollectRoadPoints(center, radius * 1.6f);
             for (int n = 0; n < count; n++)
             {
                 if (_free.Count == 0) break;
 
                 Vector2 pos;
-                if (!TryFindSpawnSlot(center, radius, bodyR, out pos))
-                {
-                    // 仍失败：强制落在外环（保持远离玩家）
-                    float ang = Random.Range(0f, Mathf.PI * 2f);
-                    float r = Random.Range(radius * 0.55f, radius);
-                    pos = center + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * r;
-                }
+                if (!TryFindSpawnSlot(center, radius, bodyR, roads, out pos))
+                    continue;
 
                 if (SpawnAt(type, pos) >= 0)
                     spawned++;
@@ -528,28 +554,31 @@ namespace Game.Zombie
             }
 
             int spawned = 0;
+            float clearR = SpawnClearRadius(body);
             for (int i = 0; i < count; i++)
             {
                 Vector2 pos = default;
                 bool found = false;
-                for (int attempt = 0; attempt < 20; attempt++)
+                for (int attempt = 0; attempt < 28; attempt++)
                 {
                     var basePos = roads[Random.Range(0, roads.Count)];
+                    // 抖动收小，避免弹到路边建筑上；优先贴路心
+                    float jMul = attempt < 10 ? 0.25f : (0.35f + attempt * 0.04f);
                     var jitter = new Vector2(
-                        Random.Range(-sx, sx) * (0.55f + attempt * 0.08f),
-                        Random.Range(-sy, sy) * (0.55f + attempt * 0.08f));
+                        Random.Range(-sx, sx) * jMul,
+                        Random.Range(-sy, sy) * jMul);
                     pos = basePos + jitter;
-                    if (!IsOccupiedRect(pos, sx * 0.9f, sy * 0.9f))
-                    {
-                        found = true;
-                        break;
-                    }
+                    if (IsOccupiedRect(pos, sx * 0.9f, sy * 0.9f)) continue;
+                    if (OverlapsBuilding(pos, clearR)) continue;
+                    found = true;
+                    break;
                 }
                 if (!found)
                 {
-                    var basePos = roads[i % roads.Count];
-                    float ang = (i / (float)count) * Mathf.PI * 2f;
-                    pos = basePos + new Vector2(Mathf.Cos(ang) * sx, Mathf.Sin(ang) * sy) * (1f + i % 5);
+                    // 最后仍用路心，不再乱弹到建筑
+                    pos = roads[i % roads.Count];
+                    if (OverlapsBuilding(pos, clearR) || IsOccupiedRect(pos, sx * 0.9f, sy * 0.9f))
+                        continue;
                 }
                 if (SpawnAt(type, pos) >= 0)
                     spawned++;
@@ -563,8 +592,22 @@ namespace Game.Zombie
             var prefab = GetPrefab(type);
             if (prefab == null) return -1;
 
-            int idx = _free.Pop();
             var stats = GetStats(type);
+            // 博士等大体型：生成前尽量挪到路上/推出建筑
+            if (!TryResolveSpawnClearOfBuildings(ref pos, stats.Radius))
+            {
+                var roads = CollectRoadPoints(pos, 36f);
+                if (roads.Count > 0)
+                {
+                    pos = roads[Random.Range(0, roads.Count)];
+                    if (!TryResolveSpawnClearOfBuildings(ref pos, stats.Radius) && type == ZombieType.Boss)
+                        return -1;
+                }
+                else if (type == ZombieType.Boss)
+                    return -1;
+            }
+
+            int idx = _free.Pop();
             var go = SimplePool.Spawn(prefab, new Vector3(pos.x, pos.y, 0f), Quaternion.identity);
             var agent = go.GetComponent<ZombieAgent>();
             if (agent == null) agent = go.AddComponent<ZombieAgent>();
@@ -590,11 +633,13 @@ namespace Game.Zombie
                 Vel = Vector2.zero,
                 KnockVel = Vector2.zero,
                 FlashUntil = 0f,
+                SlowUntil = 0f, // 寒冰减速截止时间
                 Dir = 6,
                 AnimTime = Random.Range(0f, 1f),
                 AtkCd = 0f,
                 SkillElapsed = 0f,
                 SkillEventDone = false,
+                BossNextAtk2 = false,
                 Radius = stats.Radius,
                 Exploding = false,
                 ExplodeT = 0f,
@@ -620,13 +665,9 @@ namespace Game.Zombie
             float radius = Mathf.Max(10f, preferRadius);
             Vector2 center = Player.position;
             float bodyR = GetStats(type).Radius;
-            Vector2 pos;
-            if (!TryFindSpawnSlot(center, radius, bodyR, out pos))
-            {
-                float ang = Random.Range(0f, Mathf.PI * 2f);
-                float r = Random.Range(radius * 0.55f, radius);
-                pos = center + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * r;
-            }
+            var roads = CollectRoadPoints(center, radius * 1.6f);
+            if (!TryFindSpawnSlot(center, radius, bodyR, roads, out Vector2 pos))
+                return -1;
             return SpawnAt(type, pos);
         }
 
@@ -829,6 +870,39 @@ namespace Game.Zombie
             return hits;
         }
 
+        /// <summary>辣椒爆炸：十字条带内非 Boss 受伤；致死则渐黑消散。</summary>
+        public int ApplyExplosionToNormalInCross(Vector2 center, float halfWidth, float halfLength, float damage)
+        {
+            if (_slots == null || damage <= 0f) return 0;
+            float hw = Mathf.Max(0.05f, halfWidth);
+            float hl = Mathf.Max(0.05f, halfLength);
+            int hits = 0;
+            for (int i = 0; i < _active.Count; i++)
+            {
+                int idx = _active[i];
+                ref var s = ref _slots[idx];
+                if (!s.Active || s.Exploding || s.Type == ZombieType.Boss) continue;
+                Vector2 d = s.Pos - center;
+                bool onH = Mathf.Abs(d.y) <= hw && Mathf.Abs(d.x) <= hl;
+                bool onV = Mathf.Abs(d.x) <= hw && Mathf.Abs(d.y) <= hl;
+                if (!onH && !onV) continue;
+
+                var stats = GetStats(s.Type);
+                float mul = 1f;
+                if (s.Type == ZombieType.Icecar)
+                    mul = stats.BodyDamageMul;
+
+                s.Hp -= damage * mul;
+                s.Vel = Vector2.zero;
+                s.KnockVel = Vector2.zero;
+                s.FlashUntil = 0f;
+                hits++;
+                if (s.Hp <= 0f)
+                    BeginExplosionDeath(idx);
+            }
+            return hits;
+        }
+
         public void ApplyDamage(int index, float damage, ZombieHitPart part, Vector2 hitPoint, Vector2 knockDir, float knockbackOverride = -1f)
         {
             if (index < 0 || index >= _slots.Length) return;
@@ -878,7 +952,7 @@ namespace Game.Zombie
         }
 
         /// <summary>子弹扫掠命中：线段附近最近僵尸。</summary>
-        public bool TryHitBulletSweep(Vector2 from, Vector2 to, float hitRadius, float damage, Vector2 knockDir)
+        public bool TryHitBulletSweep(Vector2 from, Vector2 to, float hitRadius, float damage, Vector2 knockDir, bool ice = false)
         {
             EnsureHash();
             Vector2 mid = (from + to) * 0.5f;
@@ -904,7 +978,10 @@ namespace Game.Zombie
                 float dist = DistancePointToSegment(s.Pos, from, to);
                 if (dist > hurtR + hitRadius) continue;
 
+                // 只取飞行段上「最先碰到」的僵尸（沿 from→to 的参数 t∈[0,1]）
                 float along = ProjectAlongSegment(s.Pos, from, to);
+                if (along < -0.05f || along > 1.05f) continue;
+                along = Mathf.Clamp01(along);
                 if (along >= bestAlong) continue;
 
                 bestAlong = along;
@@ -917,7 +994,25 @@ namespace Game.Zombie
             if (knockDir.sqrMagnitude < 0.0001f)
                 knockDir = (to - from).sqrMagnitude > 0.0001f ? (to - from).normalized : Vector2.right;
             ApplyDamage(best, damage, bestPart, bestHit, knockDir);
+            if (ice)
+                ApplyIceSlow(best, IceSlowDuration);
             return true;
+        }
+
+        public void ApplyIceSlow(int index, float duration)
+        {
+            if (_slots == null || index < 0 || index >= _slots.Length) return;
+            ref var s = ref _slots[index];
+            if (!s.Active) return;
+            float until = Time.time + Mathf.Max(0.05f, duration);
+            if (until > s.SlowUntil)
+                s.SlowUntil = until;
+        }
+
+        float GetSlowMul(in Slot s)
+        {
+            if (Time.time >= s.SlowUntil) return 1f;
+            return Mathf.Clamp(IceSlowMul, 0.05f, 1f);
         }
 
         /// <summary>近战：与红色判定框（Collider2D）形状一致的命中检测。</summary>
@@ -1258,9 +1353,10 @@ namespace Game.Zombie
 
                 if (s.Type == ZombieType.Boss)
                 {
-                    // Boss 仍以玩家为技能目标
+                    // 须在真实镜头内且已显示，才停追放技能；否则继续追
                     float distPlayer = Mathf.Sqrt(distSq);
-                    TickBoss(ref s, idx, playerPos, distPlayer, desired, stats, stepDt, nearPhys, hardKnock);
+                    bool bossVisible = IsBossVisibleForCombat(in s);
+                    TickBoss(ref s, idx, playerPos, distPlayer, desired, stats, stepDt, nearPhys, hardKnock, bossVisible);
                 }
                 else
                 {
@@ -1333,17 +1429,19 @@ namespace Game.Zombie
                     else
                     {
                         s.State = ZombieState.Move;
+                        float slowMul = GetSlowMul(in s);
+                        float moveSpd = stats.MoveSpeed * slowMul;
                         if (nearPhys)
-                            s.Vel = Steer(s.Pos, desired, stats.MoveSpeed, s.Radius);
+                            s.Vel = Steer(s.Pos, desired, moveSpd, s.Radius);
                         else
-                            s.Vel = desired * stats.MoveSpeed;
+                            s.Vel = desired * moveSpd;
 
                         if (nearPhys)
                         {
                             s.Vel += ComputeSeparationVelocity(idx, s.Pos, s.Radius);
                             float toward = Vector2.Dot(s.Vel, desired);
-                            if (toward < stats.MoveSpeed * 0.25f)
-                                s.Vel += desired * (stats.MoveSpeed * 0.25f - toward);
+                            if (toward < moveSpd * 0.25f)
+                                s.Vel += desired * (moveSpd * 0.25f - toward);
                         }
 
                         if (s.Vel.sqrMagnitude > 0.25f)
@@ -1353,7 +1451,8 @@ namespace Game.Zombie
 
                 if (!hardKnock)
                 {
-                    float maxSpd = stats.MoveSpeed * (nearPhys ? 1.15f : 1f);
+                    float slowMul = GetSlowMul(in s);
+                    float maxSpd = stats.MoveSpeed * slowMul * (nearPhys ? 1.15f : 1f);
                     float sp2 = s.Vel.sqrMagnitude;
                     if (sp2 > maxSpd * maxSpd)
                         s.Vel *= maxSpd / Mathf.Sqrt(sp2);
@@ -1393,9 +1492,9 @@ namespace Game.Zombie
 
         void TickBoss(
             ref Slot s, int idx, Vector2 playerPos, float dist, Vector2 desired,
-            ZombieTypeStats stats, float stepDt, bool nearPhys, bool hardKnock)
+            ZombieTypeStats stats, float stepDt, bool nearPhys, bool hardKnock, bool onScreen)
         {
-            float atkRange = GetAttackRange(ZombieType.Boss);
+            // 技能进行中：站桩播动作、到点吐球/放小怪
             bool inSkill = (s.State == ZombieState.Attack || s.State == ZombieState.Attack2)
                            && s.AnimTime < EstimateAttackAnimLen(s);
 
@@ -1420,27 +1519,26 @@ namespace Game.Zombie
                         else
                         {
                             BossSpitBall(ref s, playerPos, hooks);
-                            PlayBossSfx(SfxBossBall);
                         }
                     }
                 }
 
-                if (hardKnock) s.Vel = Vector2.zero;
-                else
-                {
-                    s.Vel = Vector2.zero;
-                    if (nearPhys)
-                        s.Vel += ComputeSeparationVelocity(idx, s.Pos, s.Radius) * 0.25f;
-                }
+                BossStandVel(ref s, idx, nearPhys, hardKnock);
                 return;
             }
 
-            // 在攻击距离内：CD 好了就开技能；否则站住/小幅围位
-            if (atkRange > 0.01f && dist <= atkRange)
+            Vector2 toPlayer = playerPos - s.Pos;
+
+            // 镜头内且已显示：停止追击，循环 吐球 ↔ 放僵尸
+            if (onScreen)
             {
+                if (toPlayer.sqrMagnitude > 0.01f)
+                    s.Dir = DirIndex(toPlayer);
+
                 if (s.AtkCd <= 0f)
                 {
-                    bool useAtk2 = Random.value < BossAtk2Chance;
+                    bool useAtk2 = s.BossNextAtk2;
+                    s.BossNextAtk2 = !useAtk2;
                     s.State = useAtk2 ? ZombieState.Attack2 : ZombieState.Attack;
                     s.AnimTime = 0f;
                     s.SkillElapsed = 0f;
@@ -1453,17 +1551,11 @@ namespace Game.Zombie
                     s.State = ZombieState.Idle;
                 }
 
-                if (hardKnock) s.Vel = Vector2.zero;
-                else
-                {
-                    s.Vel = Vector2.zero;
-                    if (nearPhys)
-                        s.Vel += ComputeSeparationVelocity(idx, s.Pos, s.Radius) * 0.35f;
-                }
+                BossStandVel(ref s, idx, nearPhys, hardKnock);
                 return;
             }
 
-            // 离开攻击距离：追击
+            // 未显示/出屏：只追玩家，真正露脸后再站桩放技能
             s.State = ZombieState.Move;
             if (hardKnock)
             {
@@ -1471,21 +1563,49 @@ namespace Game.Zombie
                 return;
             }
 
+            Vector2 chaseDir = toPlayer.sqrMagnitude > 0.0001f ? toPlayer.normalized : Vector2.down;
+            s.Dir = DirIndex(chaseDir);
+            float slowMul = GetSlowMul(in s);
+            float moveSpd = stats.MoveSpeed * slowMul;
             if (nearPhys)
-                s.Vel = Steer(s.Pos, desired, stats.MoveSpeed, s.Radius);
+                s.Vel = Steer(s.Pos, chaseDir, moveSpd, s.Radius);
             else
-                s.Vel = desired * stats.MoveSpeed;
+                s.Vel = chaseDir * moveSpd;
 
             if (nearPhys)
             {
                 s.Vel += ComputeSeparationVelocity(idx, s.Pos, s.Radius);
-                float toward = Vector2.Dot(s.Vel, desired);
-                if (toward < stats.MoveSpeed * 0.25f)
-                    s.Vel += desired * (stats.MoveSpeed * 0.25f - toward);
+                float toward = Vector2.Dot(s.Vel, chaseDir);
+                if (toward < moveSpd * 0.25f)
+                    s.Vel += chaseDir * (moveSpd * 0.25f - toward);
             }
 
             if (s.Vel.sqrMagnitude > 0.25f)
                 TryPlayBossMoveVoice(dist);
+        }
+
+        void BossStandVel(ref Slot s, int idx, bool nearPhys, bool hardKnock)
+        {
+            if (hardKnock)
+            {
+                s.Vel = Vector2.zero;
+                return;
+            }
+            s.Vel = Vector2.zero;
+            if (nearPhys)
+                s.Vel += ComputeSeparationVelocity(idx, s.Pos, s.Radius) * 0.3f;
+        }
+
+        /// <summary>
+        /// 僵王可开战：落在镜头内（略内缩，排除裁剪边）且 Agent 已解除裁剪在显示。
+        /// </summary>
+        bool IsBossVisibleForCombat(in Slot s)
+        {
+            // 正 pad = 内缩，避免「逻辑进屏但画面外/未 Sync 显示」就放技能
+            GetViewBounds(out var min, out var max, 1.25f);
+            if (!InView(s.Pos, min, max)) return false;
+            if (s.Agent == null || s.Agent.IsCulled) return false;
+            return true;
         }
 
         void BossSpitBall(ref Slot s, Vector2 playerPos, ZombieBossHooks hooks)
@@ -1507,7 +1627,20 @@ namespace Game.Zombie
             var go = SimplePool.Spawn(prefab, origin, Quaternion.identity);
             var ball = go.GetComponent<BossBallProjectile>();
             if (ball == null) ball = go.AddComponent<BossBallProjectile>();
-            ball.Launch(dir, BossBallSpeed, BossBallDamage, BossBallLifetime, BossBallHitRadius, BuildingMask);
+            var hitFx = fire ? PrefabBossFireHitFx : PrefabBossIceHitFx;
+            ball.Launch(
+                dir,
+                BossBallSpeed,
+                BossBallDamage,
+                BossBallLifetime,
+                BossBallHitRadius,
+                BuildingMask,
+                fire,
+                hitFx,
+                BossBallHitFxScale,
+                16f,
+                SfxBossBallHit);
+            PlayBossSfx(SfxBossBall);
         }
 
         static readonly ZombieType[] BossMinionPool =
@@ -1534,9 +1667,21 @@ namespace Game.Zombie
                 ? (Vector2)hooks.GetSpawnWorldPos(s.Dir)
                 : s.Pos + DirToVector(s.Dir) * 1.2f;
 
+            float bodyR = GetStats(type).Radius;
+            var roads = CollectRoadPoints(basePos, Mathf.Max(18f, jitter * 12f + 12f));
             for (int i = 0; i < count; i++)
             {
-                Vector2 p = basePos + Random.insideUnitCircle * jitter;
+                Vector2 p;
+                if (!TryFindSpawnSlot(basePos, Mathf.Max(6f, jitter * 8f + 4f), bodyR, roads, out p))
+                {
+                    // 路点不够时：贴路心或推离建筑
+                    if (roads.Count > 0)
+                        p = roads[Random.Range(0, roads.Count)];
+                    else
+                        p = basePos + Random.insideUnitCircle * jitter;
+                    if (!TryResolveSpawnClearOfBuildings(ref p, bodyR))
+                        continue;
+                }
                 SpawnAt(type, p);
             }
         }
@@ -1723,16 +1868,24 @@ namespace Game.Zombie
 
         float GetPlayerKeepOut(float zombieRadius)
         {
-            return Mathf.Max(0.35f,
-                PlayerBodyRadius
+            float keep = PlayerBodyRadius
                 + zombieRadius * Mathf.Max(0f, PlayerZombieRadiusScale)
-                + Mathf.Max(0f, PlayerContactPadding));
+                + Mathf.Max(0f, PlayerContactPadding);
+            return Mathf.Max(0.35f, PlayerMinKeepOut, keep);
+        }
+
+        float GetPlantContactRadius(float plantLogicRadius)
+        {
+            if (PlantManager.Instance != null)
+                return PlantManager.Instance.GetPlantContactRadius(plantLogicRadius);
+            return Mathf.Max(PlantMinContactRadius, plantLogicRadius * Mathf.Max(1f, PlantContactRadiusScale));
         }
 
         float GetPlantKeepOut(float plantRadius, float zombieRadius)
         {
-            return Mathf.Max(0.35f,
-                plantRadius
+            float plantR = GetPlantContactRadius(plantRadius);
+            return Mathf.Max(0.85f,
+                plantR
                 + zombieRadius * Mathf.Max(0f, PlayerZombieRadiusScale)
                 + Mathf.Max(0f, PlantContactPadding));
         }
@@ -1939,23 +2092,28 @@ namespace Game.Zombie
             }
         }
 
-        /// <summary>近距植物硬占位：僵尸不得叠进植物精灵（可啃边，不可吞没）。</summary>
+        /// <summary>植物硬占位：僵尸不得叠进植物精灵（可啃边，不可吞没）。</summary>
         void ResolvePlantSeparationNear(Vector2 playerPos)
         {
             var pm = PlantManager.Instance;
             if (pm == null || pm.ActiveCount <= 0) return;
 
+            EnsureHash();
             int iters = Mathf.Max(1, PlantSeparationIterations);
             for (int it = 0; it < iters; it++)
             {
+                if (it > 0) InvalidateHash();
+                EnsureHash();
                 pm.ForEachPlantBody((plantPos, plantRadius) =>
                 {
-                    for (int ai = 0; ai < _active.Count; ai++)
+                    // 以植物为中心查附近僵尸，不依赖是否靠近玩家
+                    float queryR = GetPlantKeepOut(plantRadius, 1.2f) + 2.5f;
+                    var near = _hash.QueryRadius(plantPos, queryR);
+                    for (int k = 0; k < near.Count; k++)
                     {
-                        int idx = _active[ai];
+                        int idx = near[k];
                         ref var s = ref _slots[idx];
-                        if (!s.Active) continue;
-                        if ((s.Pos - playerPos).sqrMagnitude > _nearPhysicsRangeSq) continue;
+                        if (!s.Active || s.Exploding) continue;
 
                         float keepOut = GetPlantKeepOut(plantRadius, s.Radius);
                         Vector2 delta = s.Pos - plantPos;
@@ -2284,28 +2442,98 @@ namespace Game.Zombie
                 s.Agent.SetCulled(false);
                 s.Agent.transform.position = new Vector3(s.Pos.x, s.Pos.y, 0f);
                 bool flashing = Time.time < s.FlashUntil;
+                bool iced = Time.time < s.SlowUntil;
                 float fps = GetAnimFps(s.Type, s.State);
                 if (s.Agent.AnimSet != null)
                     s.Agent.AnimSet.AnimFps = fps;
+                s.Agent.SetIced(iced);
                 s.Agent.ApplyVisual(s.State, s.Dir, s.AnimTime, s.Pos.y, flashing, fps);
+                // 调试环显示与玩家占位一致的半径，避免「有碰撞环但仍被盖住」的错觉
+                s.Agent.SetContactDebug(GetPlayerKeepOut(s.Radius), ShowContactDebug);
                 s.Agent.SyncFanBadgeVisible(true);
             }
         }
 
-        /// <summary>在玩家外环 [0.55R, R] 找空位，不限制必须在屏幕内。</summary>
+        static float SpawnClearRadius(float bodyRadius)
+        {
+            // 博士体积大，用脚底半径测路，避免整圆永远压到路边建筑
+            return Mathf.Clamp(bodyRadius * 0.55f, 0.4f, 1.1f);
+        }
+
+        /// <summary>优先落在道路上，且不与建筑重叠；外环 [0.55R, R]。</summary>
         bool TryFindSpawnSlot(Vector2 center, float preferRadius, float bodyRadius, out Vector2 pos)
         {
+            var roads = CollectRoadPoints(center, preferRadius * 1.6f);
+            return TryFindSpawnSlot(center, preferRadius, bodyRadius, roads, out pos);
+        }
+
+        bool TryFindSpawnSlot(
+            Vector2 center, float preferRadius, float bodyRadius, List<Vector2> roads, out Vector2 pos)
+        {
             float minR = preferRadius * 0.55f;
-            float maxR = preferRadius;
-            for (int attempt = 0; attempt < 32; attempt++)
+            float maxR = Mathf.Max(minR + 0.5f, preferRadius);
+            float clearR = SpawnClearRadius(bodyRadius);
+            float hx = SpawnSpacingX * 0.9f;
+            float hy = SpawnSpacingY * 0.9f;
+            float minR2 = minR * minR;
+            float maxR2 = maxR * maxR;
+
+            // 1) 优先：环带内的路点
+            if (roads != null && roads.Count > 0)
+            {
+                for (int attempt = 0; attempt < 40; attempt++)
+                {
+                    var basePos = roads[Random.Range(0, roads.Count)];
+                    float d2 = (basePos - center).sqrMagnitude;
+                    if (d2 < minR2 || d2 > maxR2)
+                    {
+                        // 不在环带：沿路心朝环带拉一把
+                        Vector2 dir = basePos - center;
+                        if (dir.sqrMagnitude < 0.0001f) dir = Random.insideUnitCircle;
+                        dir.Normalize();
+                        float r = Random.Range(minR, maxR);
+                        basePos = center + dir * r;
+                    }
+                    var jitter = Random.insideUnitCircle * (attempt < 16 ? 0.8f : 1.6f);
+                    pos = basePos + jitter;
+                    if (IsOccupiedRect(pos, hx, hy)) continue;
+                    if (OverlapsBuilding(pos, clearR)) continue;
+                    return true;
+                }
+            }
+
+            // 2) 无路点：环形采样，仍必须避开建筑
+            for (int attempt = 0; attempt < 40; attempt++)
             {
                 float ang = Random.Range(0f, Mathf.PI * 2f);
                 float r = Random.Range(minR, maxR);
                 pos = center + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * r;
-                if (IsOccupiedRect(pos, SpawnSpacingX * 0.9f, SpawnSpacingY * 0.9f)) continue;
+                if (IsOccupiedRect(pos, hx, hy)) continue;
+                if (OverlapsBuilding(pos, clearR)) continue;
                 return true;
             }
+
             pos = default;
+            return false;
+        }
+
+        /// <summary>把候选点推出建筑；失败则 false。</summary>
+        bool TryResolveSpawnClearOfBuildings(ref Vector2 pos, float bodyRadius)
+        {
+            float clearR = SpawnClearRadius(bodyRadius);
+            if (!OverlapsBuilding(pos, clearR)) return true;
+
+            for (int i = 0; i < 16; i++)
+            {
+                float ang = i * (Mathf.PI * 0.25f) + Random.Range(0f, 0.2f);
+                float dist = 1.2f + i * 0.55f;
+                Vector2 cand = pos + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * dist;
+                if (!OverlapsBuilding(cand, clearR))
+                {
+                    pos = cand;
+                    return true;
+                }
+            }
             return false;
         }
 

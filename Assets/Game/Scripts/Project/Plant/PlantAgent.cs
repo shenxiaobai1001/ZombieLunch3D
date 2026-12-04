@@ -22,6 +22,8 @@ namespace Game.Plant
         Sprite _lastSprite;
         int _lastSortOrder = int.MinValue;
         bool _lastFlash;
+        SpriteAnimShadow _shadow;
+        SimContactRing _contactRing;
 
         public void ResolveRefs()
         {
@@ -53,6 +55,18 @@ namespace Game.Plant
             if (HurtCollider != null) HurtCollider.enabled = true;
             SetFlash(false);
             ResetSpriteToFirstFrame();
+            _shadow = SpriteAnimShadow.EnsureOn(transform, BodyRenderer);
+            if (_shadow != null) _shadow.SetVisible(true);
+        }
+
+        public void SetContactDebug(float radius, bool visible)
+        {
+            if (!visible)
+            {
+                if (_contactRing != null) _contactRing.SetVisible(false);
+                return;
+            }
+            _contactRing = SimContactRing.EnsureOn(transform, new Color(0.25f, 1f, 0.4f, 0.32f), radius);
         }
 
         public void ResetSpriteToFirstFrame()

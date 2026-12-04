@@ -12,7 +12,7 @@ namespace Game.CityMap
         public int Seed = 1;
         public bool FillOnAwake = true;
         public bool ClearExistingFilled = true;
-        [Tooltip("用地图 ScaleRefs 建筑预制体填充槽位")]
+        [Tooltip("Catalog 无对应预制体时，才回退用纯色 ScaleRef/色块占位")]
         public bool UseScaleRefPrefabs = true;
 
         readonly List<GameObject> _spawned = new List<GameObject>();
@@ -74,7 +74,18 @@ namespace Game.CityMap
             bool solid = !slot.IsOpenFacility;
             GameObject go = null;
 
-            if (UseScaleRefPrefabs && !slot.IsOpenFacility)
+            // 1) 优先：Catalog 里登记的真实建筑预制体（你放到 Buildings/B1x1 等目录的）
+            if (IsCatalogPrefabVariant(variant))
+            {
+                go = Object.Instantiate(variant.gameObject, slot.transform);
+                go.transform.localPosition = Vector3.zero;
+                go.transform.localRotation = Quaternion.identity;
+                go.transform.localScale = Vector3.one;
+                ApplyBuildingSorting(go, layer, order);
+            }
+
+            // 2) 回退：纯色 Building_B* / ScaleRef 占位
+            if (go == null && UseScaleRefPrefabs && !slot.IsOpenFacility)
             {
                 go = CityMapTiles.InstantiateVisual(
                     CityMapTiles.GetBuilding(slot.RequiredFootprint),
@@ -97,7 +108,7 @@ namespace Game.CityMap
                 }
             }
 
-            go.name = variant.TypeId;
+            go.name = string.IsNullOrEmpty(variant.TypeId) ? go.name : variant.TypeId;
 
             var v = go.GetComponent<CityBuildingVariant>();
             if (v == null) v = go.AddComponent<CityBuildingVariant>();
@@ -105,7 +116,8 @@ namespace Game.CityMap
             v.TypeId = variant.TypeId;
             v.IsOpenFacility = variant.IsOpenFacility;
             v.Weight = variant.Weight;
-            v.DisplayColor = color;
+            if (v.DisplayColor.a < 0.01f)
+                v.DisplayColor = color;
 
             var marker = go.GetComponent<CityBlockMarker>();
             if (marker == null) marker = go.AddComponent<CityBlockMarker>();
@@ -113,6 +125,32 @@ namespace Game.CityMap
             marker.BuildingFootprint = variant.Footprint;
             marker.LayoutId = variant.TypeId;
             return go;
+        }
+
+        static bool IsCatalogPrefabVariant(CityBuildingVariant variant)
+        {
+            if (variant == null) return false;
+            var go = variant.gameObject;
+            if (go == null) return false;
+            // 运行时临时 fallback（HideAndDontSave）不算
+            if ((go.hideFlags & HideFlags.HideAndDontSave) != 0) return false;
+            // Catalog 引用的是预制体资源：不在任何场景里
+            return !go.scene.IsValid();
+        }
+
+        static void ApplyBuildingSorting(GameObject go, string layer, int order)
+        {
+            if (go == null) return;
+            float y = go.transform.position.y;
+            var srs = go.GetComponentsInChildren<SpriteRenderer>(true);
+            for (int i = 0; i < srs.Length; i++)
+            {
+                var sr = srs[i];
+                if (sr == null) continue;
+                if (!string.IsNullOrEmpty(layer))
+                    sr.sortingLayerName = layer;
+                CityMapSorting.ApplySprite(sr, order, y, i);
+            }
         }
 
         static CityBuildingVariant FallbackVariant(CityBuildingFootprint footprint, bool facility)

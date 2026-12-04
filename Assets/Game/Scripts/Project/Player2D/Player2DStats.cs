@@ -25,6 +25,10 @@ namespace Game.Player2D
         public int MaxAmmo = 120;
         public int Ammo = 60;
 
+        [Header("阳光")]
+        public int MaxSun = 9999;
+        public int Sun = 150;
+
         [Header("死亡")]
         public float RestartDelay = 0.8f;
 
@@ -42,6 +46,7 @@ namespace Game.Player2D
             Hp = Mathf.Clamp(Hp, 0f, MaxHp);
             Food = Mathf.Clamp(Food, 0f, MaxFood);
             Ammo = Mathf.Clamp(Ammo, 0, MaxAmmo);
+            Sun = Mathf.Clamp(Sun, 0, MaxSun);
             _dead = false;
         }
 
@@ -96,6 +101,22 @@ namespace Game.Player2D
         public void SetFood(float value)
         {
             Food = Mathf.Clamp(value, 0f, MaxFood);
+            Changed?.Invoke();
+        }
+
+        public bool TrySpendSun(int amount)
+        {
+            if (amount <= 0) return true;
+            if (Sun < amount) return false;
+            Sun -= amount;
+            Changed?.Invoke();
+            return true;
+        }
+
+        public void AddSun(int amount)
+        {
+            if (amount == 0) return;
+            Sun = Mathf.Clamp(Sun + amount, 0, MaxSun);
             Changed?.Invoke();
         }
 

@@ -141,6 +141,31 @@ namespace Game.Player2D
                 Body.velocity = Vector2.zero;
         }
 
+        /// <summary>
+        /// 车 OnDisable（随 CarPos 禁用）时调用：只清驾驶状态，不 SetParent。
+        /// </summary>
+        public void NotifyCarDisabled(CarVehicle car)
+        {
+            if (car == null) return;
+            if (CurrentCar == car)
+                CurrentCar = null;
+            ActiveDrivingBodyRadius = 0f;
+            SetPlayerVisualsVisible(true);
+            if (Body != null)
+                Body.velocity = Vector2.zero;
+
+            // 下一帧再拆父节点，避开 Activate/Deactivate 限制
+            if (isActiveAndEnabled)
+                StartCoroutine(DetachCarNextFrame(car));
+        }
+
+        System.Collections.IEnumerator DetachCarNextFrame(CarVehicle car)
+        {
+            yield return null;
+            if (car != null)
+                car.DetachFromDriverHierarchy();
+        }
+
         void SetPlayerVisualsVisible(bool visible)
         {
             if (_playerSprite == null || _shadow == null)

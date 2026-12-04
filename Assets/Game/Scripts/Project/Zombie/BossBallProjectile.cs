@@ -1,10 +1,14 @@
+using DG.Tweening;
 using Game.CityMap;
+using Game.Plant;
 using Game.Player2D;
 using UnityEngine;
 
 namespace Game.Zombie
 {
-    /// <summary>Boss 冰/火球：朝初始方向滚动，撞建筑台球式反弹。</summary>
+    /// <summary>
+    /// Boss 冰/火球：朝发射方向直线前进；撞建筑消失；碰玩家受伤；碰植物直接杀死。
+    /// </summary>
     [RequireComponent(typeof(Rigidbody2D))]
     public sealed class BossBallProjectile : MonoBehaviour
     {
@@ -14,12 +18,22 @@ namespace Game.Zombie
         public float HitRadius = 0.45f;
         public LayerMask BuildingMask = ~0;
         public Vector2 Velocity;
+        public float AppearScaleDuration = 1f;
+        public bool IsFire;
+        public GameObject HitFxPrefab;
+        public float HitFxScale = 1f;
+        public float HitFxAnimFps = 16f;
+        [Tooltip("消失/爆炸音效；默认火爆辣椒 jalapeno")]
+        public string HitSfx = "Game/Plant/jalapeno";
 
         Rigidbody2D _body;
         float _spawnTime;
         bool _dead;
+        Transform _flipRoot;
+        Transform _fireRoot;
+        Vector3 _flipBaseScale = Vector3.one;
+        Tween _scaleTween;
         readonly RaycastHit2D[] _hits = new RaycastHit2D[4];
-
         SpriteRenderer[] _sprites;
         int[] _spriteRelOrders;
 
@@ -31,6 +45,7 @@ namespace Game.Zombie
             _body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             _body.interpolation = RigidbodyInterpolation2D.Interpolate;
             CacheSprites();
+            ResolveFlipRoot();
         }
 
         void CacheSprites()
@@ -39,19 +54,93 @@ namespace Game.Zombie
             CityMapSorting.CaptureRelativeOrders(_sprites, out _spriteRelOrders);
         }
 
-        public void Launch(Vector2 dir, float speed, float damage, float lifetime, float hitRadius, LayerMask buildingMask)
+        void ResolveFlipRoot()
         {
+            _fireRoot = transform.Find("fire");
+            // Fire: 用 fire 对齐朝向；Ice: 翻唯一子物体
+            if (_fireRoot != null)
+                _flipRoot = _fireRoot;
+            else if (transform.childCount > 0)
+                _flipRoot = transform.GetChild(0);
+            else
+                _flipRoot = transform;
+
+            _flipBaseScale = _flipRoot.localScale;
+            if (Mathf.Abs(_flipBaseScale.x) < 0.001f) _flipBaseScale.x = 1f;
+            _flipBaseScale.x = Mathf.Abs(_flipBaseScale.x);
+        }
+
+        public void Launch(
+            Vector2 dir,
+            float speed,
+            float damage,
+            float lifetime,
+            float hitRadius,
+            LayerMask buildingMask,
+            bool isFire = false,
+            GameObject hitFxPrefab = null,
+            float hitFxScale = 1f,
+            float hitFxAnimFps = 16f,
+            string hitSfx = null)
+        {
+            if (_flipRoot == null) ResolveFlipRoot();
+
             Velocity = dir.sqrMagnitude > 0.0001f ? dir.normalized * speed : Vector2.right * speed;
             Speed = speed;
             Damage = damage;
             Lifetime = lifetime;
             HitRadius = hitRadius;
             BuildingMask = buildingMask;
+            IsFire = isFire;
+            HitFxPrefab = hitFxPrefab;
+            HitFxScale = hitFxScale > 0.01f ? hitFxScale : 1f;
+            HitFxAnimFps = hitFxAnimFps > 0.01f ? hitFxAnimFps : 16f;
+            if (!string.IsNullOrEmpty(hitSfx))
+                HitSfx = hitSfx;
             _spawnTime = Time.time;
             _dead = false;
+
             if (_body == null) _body = GetComponent<Rigidbody2D>();
             _body.velocity = Velocity;
+
+            ApplyFacing();
+            PlayAppearScale();
             ApplySorting();
+        }
+
+        void PlayAppearScale()
+        {
+            _scaleTween?.Kill();
+            transform.localScale = Vector3.one * 0.1f;
+            _scaleTween = transform.DOScale(1f, Mathf.Max(0.01f, AppearScaleDuration))
+                .SetEase(Ease.OutBack)
+                .SetUpdate(UpdateType.Normal, false);
+        }
+
+        void ApplyFacing()
+        {
+            if (_flipRoot == null) return;
+
+            // 火球：美术默认朝左（-X）。让 local -X 对准飞行方向 → 角度 = Atan2 + 180
+            // 子物体 FireBall 在 fire 本地 x 负向，转 fire 根即可带着火尖走
+            if (_fireRoot != null && IsFire)
+            {
+                var s = _flipBaseScale;
+                s.x = Mathf.Abs(s.x);
+                _fireRoot.localScale = s;
+
+                Vector2 dir = Velocity.sqrMagnitude > 0.0001f ? Velocity.normalized : Vector2.left;
+                // 反过来：直接用 Atan2（让 +X 对准速度）。此前 +180 会把尖端拧到飞行反方向
+                float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+                _fireRoot.localRotation = Quaternion.Euler(0f, 0f, angle);
+                return;
+            }
+
+            // 冰球等：左右翻转
+            float sign = Velocity.x < -0.001f ? -1f : 1f;
+            var scale = _flipBaseScale;
+            scale.x = Mathf.Abs(scale.x) * sign;
+            _flipRoot.localScale = scale;
         }
 
         void OnEnable()
@@ -61,6 +150,12 @@ namespace Game.Zombie
             if (_sprites == null || _sprites.Length == 0)
                 CacheSprites();
             ApplySorting();
+        }
+
+        void OnDisable()
+        {
+            _scaleTween?.Kill();
+            _scaleTween = null;
         }
 
         void ApplySorting()
@@ -87,6 +182,8 @@ namespace Game.Zombie
             Vector2 pos = _body.position;
             Vector2 vel = Velocity;
             float dist = vel.magnitude * dt;
+
+            // 直线前进；撞到建筑障碍 → 消失
             if (dist > 0.0001f)
             {
                 Vector2 dir = vel.normalized;
@@ -95,20 +192,21 @@ namespace Game.Zombie
                 {
                     var col = _hits[i].collider;
                     if (col == null || col.isTrigger) continue;
-                    if (!IsBuilding(col)) continue;
-
-                    Vector2 normal = _hits[i].normal;
-                    vel = Vector2.Reflect(vel, normal);
-                    // 贴边推出，避免卡墙
-                    pos = _hits[i].point + normal * (HitRadius + 0.02f);
-                    Velocity = vel;
-                    break;
+                    if (!IsObstacle(col)) continue;
+                    Despawn();
+                    return;
                 }
             }
 
             _body.velocity = Velocity;
+            ApplyFacing();
             ApplySorting();
 
+            // 碰植物：球半径 + 植物占位半径（KillPlantsInRadius 内叠加），重叠即杀
+            if (PlantManager.Instance != null)
+                PlantManager.Instance.KillPlantsInRadius(pos, Mathf.Max(0.75f, HitRadius));
+
+            // 碰玩家
             Transform pt = ZombieManager.Instance != null ? ZombieManager.Instance.Player : null;
             if (pt == null)
             {
@@ -117,7 +215,7 @@ namespace Game.Zombie
             }
             if (pt != null)
             {
-                float d2 = ((Vector2)pt.position - (Vector2)transform.position).sqrMagnitude;
+                float d2 = ((Vector2)pt.position - pos).sqrMagnitude;
                 float r = HitRadius + 0.45f;
                 if (d2 <= r * r)
                 {
@@ -128,19 +226,45 @@ namespace Game.Zombie
             }
         }
 
-        static bool IsBuilding(Collider2D col)
+        static bool IsObstacle(Collider2D col)
         {
             if (!col.TryGetComponent(out CityBlockMarker marker))
                 marker = col.GetComponentInParent<CityBlockMarker>();
-            return marker != null && marker.Kind == CityBlockKind.Building;
+            if (marker != null && marker.Kind == CityBlockKind.Building)
+                return true;
+
+            // 停放车辆也算障碍
+            var car = col.GetComponentInParent<Car.CarVehicle>();
+            return car != null && !car.IsOccupied && !col.isTrigger && col.enabled;
         }
 
         void Despawn()
         {
             if (_dead) return;
             _dead = true;
+            _scaleTween?.Kill();
+            _scaleTween = null;
             if (_body != null) _body.velocity = Vector2.zero;
+            PlayHitSfx();
+            SpawnHitFx();
             SimplePool.Despawn(gameObject);
+        }
+
+        void PlayHitSfx()
+        {
+            if (string.IsNullOrEmpty(HitSfx)) return;
+            Sound.PlaySound(HitSfx, show_warn_log: false);
+        }
+
+        void SpawnHitFx()
+        {
+            if (HitFxPrefab == null) return;
+            Vector2 pos = _body != null ? _body.position : (Vector2)transform.position;
+            var go = SimplePool.Spawn(HitFxPrefab, new Vector3(pos.x, pos.y, 0f), Quaternion.identity);
+            if (go == null) return;
+            var fx = go.GetComponent<BossBallHitFx>();
+            if (fx == null) fx = go.AddComponent<BossBallHitFx>();
+            fx.Play(pos, null, HitFxAnimFps, HitFxScale);
         }
     }
 }

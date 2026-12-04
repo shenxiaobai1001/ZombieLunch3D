@@ -23,17 +23,22 @@ namespace Game.Zombie
 
         // 常态略压暗，闪白才明显
         static readonly Color NormalTint = new Color(0.72f, 0.72f, 0.72f, 1f);
+        static readonly Color IceTint = new Color(0.25f, 0.55f, 1f, 1f);
         static readonly Color FlashTint = new Color(1f, 1f, 1f, 1f);
         static readonly Color ExplosionBlack = Color.black;
 
         bool _culled;
         bool _explosionDeath;
+        bool _iced;
+        SpriteAnimShadow _shadow;
+        SimContactRing _contactRing;
 
         public ZombieType Type => AnimSet != null ? AnimSet.Type : ZombieType.Normal;
 
         void Awake()
         {
             ResolveRefs();
+            EnsureShadow();
         }
 
         public void ResolveRefs()
@@ -86,10 +91,39 @@ namespace Game.Zombie
             Index = index;
             Alive = true;
             _culled = false;
+            _iced = false;
             gameObject.SetActive(true);
             ResetExplosionDeathVisual();
             SetFlash(false);
+            EnsureShadow();
             SetCulled(false);
+        }
+
+        void EnsureShadow()
+        {
+            var sources = new System.Collections.Generic.List<SpriteRenderer>(2);
+            if (BodyRenderer != null) sources.Add(BodyRenderer);
+            if (LegRenderer != null) sources.Add(LegRenderer);
+            _shadow = SpriteAnimShadow.EnsureOn(transform, sources.ToArray());
+            if (_shadow != null) _shadow.SetVisible(!_culled && Alive);
+        }
+
+        public void SetContactDebug(float radius, bool visible)
+        {
+            if (!visible)
+            {
+                if (_contactRing != null) _contactRing.SetVisible(false);
+                return;
+            }
+            _contactRing = SimContactRing.EnsureOn(transform, new Color(1f, 0.35f, 0.2f, 0.3f), radius);
+        }
+
+        public void SetIced(bool iced)
+        {
+            if (_iced == iced) return;
+            _iced = iced;
+            if (!_explosionDeath)
+                SetFlash(false);
         }
 
         public void Unbind()
@@ -175,6 +209,9 @@ namespace Game.Zombie
                 FanBadge.SetVisible(onScreen && Alive && !_culled);
         }
 
+        /// <summary>当前是否因屏外被裁掉（不渲染）。</summary>
+        public bool IsCulled => _culled;
+
         /// <summary>屏外裁剪：关闭渲染与受击碰撞，避免海量精灵/Trigger 拖垮性能。</summary>
         public void SetCulled(bool culled)
         {
@@ -197,6 +234,8 @@ namespace Game.Zombie
                 var col = DriverProxy.GetComponent<Collider2D>();
                 if (col != null) col.enabled = !culled;
             }
+            if (_shadow != null)
+                _shadow.SetVisible(!culled && Alive);
             SyncFanBadgeVisible(!culled);
         }
 
@@ -216,7 +255,8 @@ namespace Game.Zombie
         public void SetFlash(bool on)
         {
             if (_explosionDeath) return;
-            var c = on ? FlashTint : NormalTint;
+            var baseTint = _iced ? IceTint : NormalTint;
+            var c = on ? FlashTint : baseTint;
             if (BodyRenderer != null) BodyRenderer.color = c;
             if (LegRenderer != null && LegRenderer.enabled) LegRenderer.color = c;
         }

@@ -202,7 +202,7 @@ CircleCollider2D:
   m_UsedByComposite: 0
   m_Offset: {x: 0, y: 0}
   serializedVersion: 2
-  m_Radius: 1.27
+  m_Radius: 2.53
 --- !u!114 &582773719250338276
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -223,3 +223,4 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   Velocity: {x: 0, y: 0}
+  AppearScaleDuration: 1

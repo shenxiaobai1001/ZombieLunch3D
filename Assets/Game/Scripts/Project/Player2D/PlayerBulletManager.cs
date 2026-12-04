@@ -44,7 +44,7 @@ namespace Game.Player2D
         public int BloodPoolPreload = 16;
 
         [Header("近战")]
-        public float MeleeDamage = 2f;
+        public float MeleeDamage = 10f;
         public float MeleeKnockback = 8.5f;
 
         [Header("受击反馈")]

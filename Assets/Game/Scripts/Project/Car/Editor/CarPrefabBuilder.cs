@@ -121,6 +121,8 @@ namespace Game.Car.Editor
                 rb.useFullKinematicContacts = true;
                 rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
 
+                Game.Common.Editor.AnimShadowPrefabBuilder.AttachTo(root, sr);
+
                 EnsureFolder(PrefabDir);
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             }

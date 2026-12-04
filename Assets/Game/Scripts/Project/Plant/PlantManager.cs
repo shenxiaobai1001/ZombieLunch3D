@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using Game.Car;
 using Game.CityMap;
@@ -36,6 +37,8 @@ namespace Game.Plant
         [Header("爆炸特效预制体（父子：根定位 / Anim 播帧）")]
         public GameObject PrefabCherryFx;
         public GameObject PrefabPapperFx;
+        [Header("小太阳（向日葵掉落）")]
+        public GameObject PrefabSunPickup;
 
         [Header("—— 豌豆射手 ——")]
         public PlantTune TunePea = PlantTune.Create(PlantType.PeaShooter);
@@ -86,16 +89,23 @@ namespace Game.Plant
         public float FollowSepY = 2.8f;
         [Tooltip("硬间距迭代次数")]
         public int FollowSepIterations = 3;
-        [Tooltip("植物相对玩家的最小中心距（像僵尸一样不吞没玩家）")]
-        public float PlayerKeepOut = 1.35f;
+        [Tooltip("植物相对玩家的最小中心距（玩家半边，绿色环会显示合成半径）")]
+        public float PlayerKeepOut = 2.2f;
         [Tooltip("玩家占位额外外壳")]
-        public float PlayerContactPadding = 0.35f;
+        public float PlayerContactPadding = 0.55f;
+        [Header("植物占位（与僵尸侧一致，可看绿色调试环）")]
+        [Tooltip("植物逻辑半径 → 接触半径倍率")]
+        public float PlantContactRadiusScale = 4.8f;
+        [Tooltip("植物占位最小半径")]
+        public float PlantMinContactRadius = 2.325f;
+        [Tooltip("显示模拟碰撞半径环（按参数实时变化）")]
+        public bool ShowContactDebug = true;
         [Tooltip("建筑层（挡植物移动，避免挤进房子）")]
         public LayerMask BuildingMask = ~0;
         [HideInInspector] public float FollowSlotSpacing = 6.6f;
 
-        [Header("向日葵回血闪")]
-        [Tooltip("由暗变亮的时长（秒），亮到峰值时结算治疗")]
+        [Header("向日葵产阳光闪")]
+        [Tooltip("由暗变亮的时长（秒），亮到峰值时弹出小太阳")]
         public float SunHealPulseDuration = 0.7f;
 
         [Header("音效（Loaded Media 路径，无扩展名）")]
@@ -168,6 +178,7 @@ namespace Game.Plant
 
         Sprite[] _peaFrames;
         Sprite[] _iceFrames;
+        Sprite[] _sunFrames;
         bool _pooled;
         bool _fxPreloaded;
 
@@ -239,6 +250,12 @@ namespace Game.Plant
             if (TunePapper.BoomFxAnimFps < 1f) TunePapper.BoomFxAnimFps = 14f;
             if (TunePapper.TriggerAnimFps < 1f) TunePapper.TriggerAnimFps = 10f;
             if (TunePapper.MaxHp < 10f) TunePapper.MaxHp = 99f;
+            if (TunePapper.BoomDamage < 5f) TunePapper.BoomDamage = 5f;
+            // 兼容旧场景里向日葵间隔
+            if (Mathf.Approximately(TuneSun.HealInterval, 2.5f) ||
+                Mathf.Approximately(TuneSun.HealInterval, 5f) ||
+                Mathf.Approximately(TuneSun.HealInterval, 7.5f))
+                TuneSun.HealInterval = 10f;
         }
 
         void InitSlots()
@@ -271,6 +288,7 @@ namespace Game.Plant
             if (PrefabIcePeaBullet == null) PrefabIcePeaBullet = TryLoad("Game/Plant/Plant_IcePeaBullet");
             if (PrefabCherryFx == null) PrefabCherryFx = TryLoad("Game/Plant/PlantFx_Cherry");
             if (PrefabPapperFx == null) PrefabPapperFx = TryLoad("Game/Plant/PlantFx_Papper");
+            if (PrefabSunPickup == null) PrefabSunPickup = TryLoad("Game/Plant/Plant_SunPickup");
             if (PrefabFanBadge == null) PrefabFanBadge = TryLoad("Game/Common/FanBadge");
 #if UNITY_EDITOR
             PrefabPeaShooter = PrefabPeaShooter ?? EditorLoadPlant("Plant_PeaShooter");
@@ -284,6 +302,7 @@ namespace Game.Plant
             PrefabIcePeaBullet = PrefabIcePeaBullet ?? EditorLoadPlant("Plant_IcePeaBullet");
             PrefabCherryFx = PrefabCherryFx ?? EditorLoadPlant("PlantFx_Cherry");
             PrefabPapperFx = PrefabPapperFx ?? EditorLoadPlant("PlantFx_Papper");
+            PrefabSunPickup = PrefabSunPickup ?? EditorLoadPlant("Plant_SunPickup");
             if (PrefabFanBadge == null)
                 PrefabFanBadge = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
                     "Assets/Game/Resources_moved/Prefabs/Game/Common/FanBadge.prefab");
@@ -319,8 +338,10 @@ namespace Game.Plant
                 PreloadOne(PrefabSoil, 16);
                 PreloadOne(PrefabPeaBullet, 512);
                 PreloadOne(PrefabIcePeaBullet, 512);
+                PreloadOne(PrefabSunPickup, 32);
                 PreloadOne(PrefabFanBadge, 16);
                 CacheBulletFrames();
+                CacheSunFrames();
             }
 
             if (!_fxPreloaded && (PrefabCherryFx != null || PrefabPapperFx != null))
@@ -342,6 +363,11 @@ namespace Game.Plant
             _iceFrames = ExtractBulletFrames(PrefabIcePeaBullet);
         }
 
+        void CacheSunFrames()
+        {
+            _sunFrames = ExtractSunFrames(PrefabSunPickup);
+        }
+
         static Sprite[] ExtractBulletFrames(GameObject prefab)
         {
             if (prefab == null) return System.Array.Empty<Sprite>();
@@ -349,6 +375,39 @@ namespace Game.Plant
             if (b != null && b.Frames != null && b.Frames.Length > 0)
                 return b.Frames;
             return System.Array.Empty<Sprite>();
+        }
+
+        static Sprite[] ExtractSunFrames(GameObject prefab)
+        {
+            if (prefab == null) return System.Array.Empty<Sprite>();
+            var s = prefab.GetComponent<PlantSunPickup>();
+            if (s != null && s.Frames != null && s.Frames.Length > 0)
+                return s.Frames;
+            return System.Array.Empty<Sprite>();
+        }
+
+        public void PlaySunCollectSfx()
+        {
+            PlaySfx(Pick(SfxSunHeal, SfxSunChime), throttle: true);
+        }
+
+        public void SpawnSunPickup(Vector2 origin, int amount)
+        {
+            EnsureReady();
+            if (PrefabSunPickup == null)
+            {
+                Debug.LogWarning("[Plant] 缺少 Plant_SunPickup 预制体，请执行 Game/Plant/Build Sun Pickup Prefab");
+                // 无预制体时直接加阳光兜底
+                if (Player2DStats.Instance != null)
+                    Player2DStats.Instance.AddSun(Mathf.Max(1, amount));
+                return;
+            }
+
+            var go = SimplePool.Spawn(PrefabSunPickup, new Vector3(origin.x, origin.y, 0f), Quaternion.identity);
+            var pickup = go.GetComponent<PlantSunPickup>();
+            if (pickup == null) pickup = go.AddComponent<PlantSunPickup>();
+            var frames = _sunFrames != null && _sunFrames.Length > 0 ? _sunFrames : pickup.Frames;
+            pickup.Launch(origin, amount, frames, pickup.AnimFps);
         }
 
         public PlantTune GetTune(PlantType type)
@@ -566,9 +625,7 @@ namespace Game.Plant
                 FanName = "",
                 FanAvatar = null
             };
-            // 出生即坐地且不跟随的植物：埋土堆（坚果等）；向日葵要移动不埋
-            if (!shooter && !boom && !sunflower)
-                EnsureSoil(ref _slots[idx]);
+            // 坚果 / 向日葵 / 爆炸植物不要土堆；射手坐下时再埋
 
             // 立刻刷第一帧，避免首帧空白
             if (agent != null)
@@ -631,11 +688,19 @@ namespace Game.Plant
             return o;
         }
 
+        public float GetPlantContactRadius(float plantLogicRadius)
+        {
+            return Mathf.Max(PlantMinContactRadius,
+                plantLogicRadius * Mathf.Max(1f, PlantContactRadiusScale));
+        }
+
         float GetPlayerKeepOutForPlant(float plantRadius)
         {
-            return Mathf.Max(0.5f,
-                PlayerKeepOut
-                + plantRadius * 0.45f
+            // 植物视觉占位 + 玩家半边，避免植物踩到身上
+            float plantR = GetPlantContactRadius(plantRadius);
+            return Mathf.Max(1.2f,
+                plantR
+                + Mathf.Max(0.4f, PlayerKeepOut) * 0.5f
                 + Mathf.Max(0f, PlayerContactPadding));
         }
 
@@ -736,6 +801,28 @@ namespace Game.Plant
                 Kill(index);
         }
 
+        /// <summary>范围内植物全部直接杀死（Boss 球等）。radius 为弹体半径，会再加植物占位半径。</summary>
+        public int KillPlantsInRadius(Vector2 center, float radius)
+        {
+            if (_slots == null || radius <= 0f) return 0;
+            float ballR = Mathf.Max(0.15f, radius);
+            int killed = 0;
+            // 倒序，避免 Kill 改 _active
+            for (int i = _active.Count - 1; i >= 0; i--)
+            {
+                int idx = _active[i];
+                if (idx < 0 || idx >= _slots.Length) continue;
+                ref var s = ref _slots[idx];
+                if (!s.Active) continue;
+                float plantR = GetPlantContactRadius(s.Radius);
+                float need = ballR + plantR;
+                if ((s.Pos - center).sqrMagnitude > need * need) continue;
+                Kill(idx);
+                killed++;
+            }
+            return killed;
+        }
+
         /// <summary>供僵尸嘲讽：在坚果嘲讽半径内取最近嘲讽植物。</summary>
         public bool TryGetTauntTarget(Vector2 from, float zombieChaseRange, out Vector2 targetPos, out int plantIndex)
         {
@@ -805,7 +892,7 @@ namespace Game.Plant
             return true;
         }
 
-        /// <summary>供僵尸占位：枚举有体积的植物（坐地/站立均可）。</summary>
+        /// <summary>供僵尸占位：枚举有体积的植物（坐地/站立均可）。radius 为逻辑半径。</summary>
         public void ForEachPlantBody(System.Action<Vector2, float> fn)
         {
             if (fn == null || _slots == null) return;
@@ -814,8 +901,10 @@ namespace Game.Plant
                 int idx = _active[i];
                 ref var s = ref _slots[idx];
                 if (!s.Active) continue;
-                // 爆炸中的樱桃/辣椒仍占位到消失
-                fn(s.Pos, Mathf.Max(0.25f, s.Radius));
+                // 爆炸中的樱桃/辣椒仍占位到消失；坚果逻辑半径本身更大
+                float r = Mathf.Max(0.25f, s.Radius);
+                if (s.Type == PlantType.Nut) r = Mathf.Max(r, 0.85f);
+                fn(s.Pos, r);
             }
         }
 
@@ -887,8 +976,8 @@ namespace Game.Plant
 
                 if (s.Soil != null)
                 {
-                    s.Soil.transform.position = new Vector3(s.Pos.x, s.Pos.y, 0f);
-                    s.Soil.Tick(dt, s.Pos.y);
+                    s.Soil.transform.position = new Vector3(s.Pos.x, s.Pos.y + 1f, 0f);
+                    s.Soil.Tick(dt, s.Pos.y + 1f);
                 }
 
                 float fps = FpsFor(tune, s.State);
@@ -903,6 +992,7 @@ namespace Game.Plant
                     // 向日葵移动也用待机帧
                     var visState = s.Type == PlantType.SunFlower ? PlantState.Idle : s.State;
                     s.Agent.ApplyVisual(s.Pose, visState, s.Dir, s.AnimTime, s.Pos.y, flash, fps, hp01);
+                    s.Agent.SetContactDebug(GetPlantContactRadius(s.Radius), ShowContactDebug);
                 }
 
                 s.AnimTime += dt;
@@ -1027,33 +1117,12 @@ namespace Game.Plant
             targetPos = default;
             if (ZombieManager.Instance == null) return false;
 
-            float rangeSq = atkRange * atkRange;
-            // 已有目标仍有效则黏住，避免等距来回切导致乱转
-            if (s.AimTargetIndex >= 0 &&
-                ZombieManager.Instance.TryGetZombiePos(s.AimTargetIndex, out var keptPos))
-            {
-                float keptSq = (keptPos - s.Pos).sqrMagnitude;
-                if (keptSq <= rangeSq)
-                {
-                    // 每 8 帧才重新比一次更近目标，避免 60 射手每帧全图索敌
-                    if (((Time.frameCount + s.AimTargetIndex) & 7) == 0 &&
-                        ZombieManager.Instance.TryGetNearestZombie(s.Pos, atkRange, out int nearer, out var nearPos))
-                    {
-                        float nearSq = (nearPos - s.Pos).sqrMagnitude;
-                        if (nearer != s.AimTargetIndex && nearSq < keptSq * 0.72f)
-                        {
-                            s.AimTargetIndex = nearer;
-                            targetPos = nearPos;
-                            return true;
-                        }
-                    }
-                    targetPos = keptPos;
-                    return true;
-                }
-            }
-
+            // 朝向取最近僵尸；子弹直线飞行，命中沿途最先碰到的单位（不锁死固定目标）
             if (!ZombieManager.Instance.TryGetNearestZombie(s.Pos, atkRange, out int idx, out targetPos))
+            {
+                s.AimTargetIndex = -1;
                 return false;
+            }
             s.AimTargetIndex = idx;
             return true;
         }
@@ -1115,36 +1184,58 @@ namespace Game.Plant
             if (Player2DVehicle.Instance != null && Player2DVehicle.Instance.IsDriving)
                 return;
 
-            for (int i = 0; i < _active.Count; i++)
+            RefreshPlayerContactDebug(playerPos);
+
+            const int iters = 3;
+            for (int it = 0; it < iters; it++)
             {
-                int idx = _active[i];
-                ref var s = ref _slots[idx];
-                if (!s.Active) continue;
-                // 坐地植物也别压玩家
-                float keep = GetPlayerKeepOutForPlant(s.Radius);
-                Vector2 delta = s.Pos - playerPos;
-                float distSq = delta.sqrMagnitude;
-                if (distSq >= keep * keep) continue;
-
-                Vector2 away;
-                if (distSq < 0.00001f)
+                for (int i = 0; i < _active.Count; i++)
                 {
-                    float ang = idx * 2.399963f;
-                    away = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
-                }
-                else
-                {
-                    away = delta / Mathf.Sqrt(distSq);
-                }
+                    int idx = _active[i];
+                    ref var s = ref _slots[idx];
+                    if (!s.Active) continue;
+                    // 坐地植物也别压玩家
+                    float keep = GetPlayerKeepOutForPlant(s.Radius);
+                    Vector2 delta = s.Pos - playerPos;
+                    float distSq = delta.sqrMagnitude;
+                    if (distSq >= keep * keep) continue;
 
-                Vector2 target = playerPos + away * keep;
-                s.Pos = MoveWithBuildings(s.Pos, target - s.Pos, s.Radius);
-                // 清掉朝玩家内的速度
-                float vn = Vector2.Dot(s.Vel, away);
-                if (vn < 0f) s.Vel -= away * vn;
-                if (s.Agent != null)
-                    s.Agent.transform.position = new Vector3(s.Pos.x, s.Pos.y, 0f);
+                    Vector2 away;
+                    if (distSq < 0.00001f)
+                    {
+                        float ang = idx * 2.399963f;
+                        away = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+                    }
+                    else
+                    {
+                        away = delta / Mathf.Sqrt(distSq);
+                    }
+
+                    Vector2 target = playerPos + away * keep;
+                    s.Pos = MoveWithBuildings(s.Pos, target - s.Pos, s.Radius);
+                    // 清掉朝玩家内的速度
+                    float vn = Vector2.Dot(s.Vel, away);
+                    if (vn < 0f) s.Vel -= away * vn;
+                    if (s.Agent != null)
+                        s.Agent.transform.position = new Vector3(s.Pos.x, s.Pos.y, 0f);
+                }
             }
+        }
+
+        void RefreshPlayerContactDebug(Vector2 playerPos)
+        {
+            if (Player == null) return;
+            var ring = Player.GetComponent<Game.Common.SimContactRing>();
+            if (!ShowContactDebug)
+            {
+                if (ring != null) ring.SetVisible(false);
+                return;
+            }
+            // 玩家环 = 相对普通植物逻辑半径的 keep，调 PlayerKeepOut / Padding / 植物倍率时会变
+            float sampleKeep = GetPlayerKeepOutForPlant(0.45f);
+            ring = Game.Common.SimContactRing.EnsureOn(Player, new Color(0.3f, 0.75f, 1f, 0.3f), sampleKeep);
+            ring.SetRadius(sampleKeep);
+            ring.SetVisible(true);
         }
 
         /// <summary>像僵尸一样：每帧硬保 FollowSepX/Y；贴墙推不动时才允许重叠。</summary>
@@ -1388,34 +1479,54 @@ namespace Game.Plant
                 return;
             }
             PlaySfx(Pick(SfxPapper, "Game/Plant/ignite"));
+
+            // 整段十字一次结算，避免按小火球半径漏伤
+            float dmg = Mathf.Max(5f, tune.BoomDamage);
+            if (ZombieManager.Instance != null)
+            {
+                ZombieManager.Instance.ApplyExplosionToNormalInCross(
+                    pos,
+                    tune.PapperHalfWidth,
+                    tune.PapperHalfLength,
+                    dmg);
+            }
+
+            StartCoroutine(SpawnPapperFxSpread(pos, tune));
+        }
+
+        /// <summary>辣椒火焰：从中心往两端，每隔 0.04 秒出现一个。</summary>
+        IEnumerator SpawnPapperFxSpread(Vector2 pos, PlantTune tune)
+        {
             int n = Mathf.Max(1, tune.PapperFxCount);
             float halfLen = Mathf.Max(0.5f, tune.PapperHalfLength);
             float spacing = tune.PapperFxSpacing > 0.01f
                 ? tune.PapperFxSpacing
                 : (n <= 1 ? 0f : (halfLen * 2f) / (n - 1));
-            float hitR = Mathf.Max(0.2f, tune.PapperFxHitRadius);
-            float dmg = tune.BoomDamage;
             float scale = tune.PapperFxScale;
             float fps = tune.BoomFxAnimFps;
-            var hitOnce = new HashSet<int>(64);
 
+            var points = new List<(Vector2 p, float dist)>(n * 2);
             for (int i = 0; i < n; i++)
             {
                 float x = n == 1 ? 0f : -halfLen + spacing * i;
-                Vector2 p = pos + new Vector2(x, 0f);
-                SpawnBoomFx(PrefabPapperFx, p, scale, fps);
-                if (ZombieManager.Instance != null)
-                    ZombieManager.Instance.ApplyExplosionToNormalInRadius(p, hitR, dmg, hitOnce);
+                points.Add((pos + new Vector2(x, 0f), Mathf.Abs(x)));
             }
-
             for (int i = 0; i < n; i++)
             {
                 float y = n == 1 ? 0f : -halfLen + spacing * i;
-                if (n > 1 && Mathf.Abs(y) < spacing * 0.25f) continue;
-                Vector2 p = pos + new Vector2(0f, y);
-                SpawnBoomFx(PrefabPapperFx, p, scale, fps);
-                if (ZombieManager.Instance != null)
-                    ZombieManager.Instance.ApplyExplosionToNormalInRadius(p, hitR, dmg, hitOnce);
+                if (n > 1 && Mathf.Abs(y) < spacing * 0.25f) continue; // 中心只播一次
+                points.Add((pos + new Vector2(0f, y), Mathf.Abs(y)));
+            }
+
+            points.Sort((a, b) => a.dist.CompareTo(b.dist));
+
+            const float stepDelay = 0.04f;
+            int count = points.Count;
+            for (int i = 0; i < count; i++)
+            {
+                SpawnBoomFx(PrefabPapperFx, points[i].p, scale, fps);
+                if (i < count - 1)
+                    yield return new WaitForSeconds(stepDelay);
             }
         }
 
@@ -1477,7 +1588,7 @@ namespace Game.Plant
 
             s.State = PlantState.Idle;
 
-            // 回血脉冲：由暗变亮，峰值结算
+            // 产阳光脉冲：由暗变亮，峰值弹出小太阳
             float pulseLen = Mathf.Max(0.25f, SunHealPulseDuration);
             if (s.Healing)
             {
@@ -1487,7 +1598,9 @@ namespace Game.Plant
                 if (!s.SkillEventDone && s.HealPulse >= 0.92f)
                 {
                     s.SkillEventDone = true;
-                    ApplySunHeal(ref s, selfIdx, tune, playerPos);
+                    int amount = Mathf.Max(1, tune.SunProduceAmount);
+                    SpawnSunPickup(s.Pos + Vector2.up * 0.35f, amount);
+                    PlaySfx(Pick(SfxSunChime, SfxSunHeal), throttle: true);
                 }
                 if (s.SkillElapsed >= pulseLen)
                 {
@@ -1501,58 +1614,11 @@ namespace Game.Plant
             s.HealPulse = 1f;
             if (s.HealCd > 0f) return;
 
-            // 范围内有可治疗目标才开脉冲
-            if (!HasSunHealTarget(selfIdx, tune, playerPos)) return;
             s.Healing = true;
             s.SkillElapsed = 0f;
             s.SkillEventDone = false;
             s.HealPulse = 0f;
             s.Vel = Vector2.zero;
-        }
-
-        bool HasSunHealTarget(int selfIdx, PlantTune tune, Vector2 playerPos)
-        {
-            float r2 = tune.HealRadius * tune.HealRadius;
-            ref var self = ref _slots[selfIdx];
-            if (Player != null && Player2DStats.Instance != null &&
-                (playerPos - self.Pos).sqrMagnitude <= r2 &&
-                Player2DStats.Instance.Hp < Player2DStats.Instance.MaxHp - 0.01f)
-                return true;
-            for (int i = 0; i < _active.Count; i++)
-            {
-                int idx = _active[i];
-                if (idx == selfIdx) continue;
-                ref var o = ref _slots[idx];
-                if (!o.Active) continue;
-                if ((o.Pos - self.Pos).sqrMagnitude > r2) continue;
-                if (o.Hp < o.MaxHp - 0.01f) return true;
-            }
-            return false;
-        }
-
-        void ApplySunHeal(ref Slot s, int selfIdx, PlantTune tune, Vector2 playerPos)
-        {
-            float r2 = tune.HealRadius * tune.HealRadius;
-            bool healed = false;
-            if (Player != null && (playerPos - s.Pos).sqrMagnitude <= r2 && Player2DStats.Instance != null)
-            {
-                float before = Player2DStats.Instance.Hp;
-                Player2DStats.Instance.Heal(tune.HealAmount);
-                if (Player2DStats.Instance.Hp > before + 0.001f) healed = true;
-            }
-            for (int i = 0; i < _active.Count; i++)
-            {
-                int idx = _active[i];
-                if (idx == selfIdx) continue;
-                ref var o = ref _slots[idx];
-                if (!o.Active) continue;
-                if ((o.Pos - s.Pos).sqrMagnitude > r2) continue;
-                float before = o.Hp;
-                o.Hp = Mathf.Min(o.MaxHp, o.Hp + tune.HealAmount);
-                if (o.Hp > before + 0.001f) healed = true;
-            }
-            if (healed)
-                PlaySfx(Pick(SfxSunHeal, SfxSunChime), throttle: true);
         }
 
         void SetNearbyShooterPose(PlantPose pose)
@@ -1634,7 +1700,7 @@ namespace Game.Plant
         {
             if (s.Soil != null) return;
             if (PrefabSoil == null) return;
-            var go = SimplePool.Spawn(PrefabSoil, new Vector3(s.Pos.x, s.Pos.y, 0f), Quaternion.identity);
+            var go = SimplePool.Spawn(PrefabSoil, new Vector3(s.Pos.x, s.Pos.y + 1f, 0f), Quaternion.identity);
             var soil = go.GetComponent<PlantSoilVisual>();
             if (soil == null) soil = go.AddComponent<PlantSoilVisual>();
             if (soil.Renderer == null) soil.Renderer = go.GetComponentInChildren<SpriteRenderer>();

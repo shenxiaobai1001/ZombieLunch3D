@@ -31,7 +31,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 3841223521031959964}
+  m_Father: {fileID: 8569514617426209307}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 9.963}
 --- !u!212 &2244300928191651879
 SpriteRenderer:
@@ -106,6 +106,39 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!1 &3075592113275350474
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8569514617426209307}
+  m_Layer: 0
+  m_Name: fire
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8569514617426209307
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3075592113275350474}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 996930580123598276}
+  - {fileID: 5913118266630246428}
+  m_Father: {fileID: 3841223521031959964}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7267654956871814816
 GameObject:
   m_ObjectHideFlags: 0
@@ -132,13 +165,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7267654956871814816}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: 0.086838156, w: 0.99622244}
-  m_LocalPosition: {x: -1.056, y: 0.082, z: 0.017107597}
+  m_LocalRotation: {x: -0, y: -0, z: 0.17868263, w: 0.9839068}
+  m_LocalPosition: {x: -2.26, y: -0.11, z: 0.017107597}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 3841223521031959964}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 9.963}
+  m_Father: {fileID: 8569514617426209307}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 20.586}
 --- !u!212 &2175469910264400307
 SpriteRenderer:
   m_ObjectHideFlags: 0
@@ -244,8 +277,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 996930580123598276}
-  - {fileID: 5913118266630246428}
+  - {fileID: 8569514617426209307}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!50 &7327895555585176529
@@ -309,7 +341,7 @@ CircleCollider2D:
   m_UsedByComposite: 0
   m_Offset: {x: 0, y: 0}
   serializedVersion: 2
-  m_Radius: 1.22
+  m_Radius: 2.52
 --- !u!114 &2394145537498023587
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -330,3 +362,4 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   Velocity: {x: 0, y: 0}
+  AppearScaleDuration: 1
