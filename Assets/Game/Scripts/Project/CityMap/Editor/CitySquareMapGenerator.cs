@@ -38,12 +38,14 @@ namespace Game.CityMap.Editor
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             EditorGUILayout.LabelField("程序化正方形地图", EditorStyles.boldLabel);
             EditorGUILayout.HelpBox(
-                "流程：\n" +
-                "1) 把建筑预制体放到 CityMap/Buildings/B1x1·B2x1·B1x2·B2x2·B3x1·B1x3\n" +
-                "2) 菜单 Game → City Map → Refresh Catalog From Building Folders\n" +
-                "3) 本窗口「在当前场景生成地图」→「存为预制体」→ 赋给 CityLotManager(FixedWrapMap)\n\n" +
-                "马路/地块仍用纯色图块；建筑会实例化 Catalog 里的预制体。\n" +
-                "若 Catalog 为空，才会回退纯色建筑占位。",
+                "素材目录（直接替换预制体即可换皮）：\n" +
+                "• Lots/Lot_1x1…Lot_1x3\n" +
+                "• Roads/Road_H·Road_V·Road_X，以及名字含 Corridor 的走廊（随机挑一种）\n" +
+                "• Buildings/B1x1… → 先 Refresh Catalog From Building Folders\n\n" +
+                "生成后怎么用：\n" +
+                "1) 「存为预制体」→ GeneratedMaps/\n" +
+                "2) 点「赋给 CityLotManager」或手动：PlayMode=FixedWrapMap，拖入 FixedMapPrefab\n" +
+                "3) 进 Play，地图会实例化并按边界环绕",
                 MessageType.Info);
 
             _mapSize = EditorGUILayout.FloatField("地图边长 (米)", _mapSize);
@@ -90,7 +92,7 @@ namespace Game.CityMap.Editor
 
         void GenerateInScene()
         {
-            CityMapPrefabBuilder.GenerateColorTilePrefabs();
+            // 不再每次重写 Lots/Roads 纯色预制体，方便你直接替换美术后生成
             CityMapTiles.InvalidateCache();
             SetupCityMap2D.EnsureSortingLayers();
 
@@ -414,8 +416,9 @@ namespace Game.CityMap.Editor
 
             void AddCorridor(Transform root, Vector2 size, Vector3 localPos)
             {
+                // 名字含 Corridor 的预制体随机一种（可放多个 Corridor_A / CorridorWood…）
                 var go = CityMapTiles.InstantiateVisual(
-                    CityMapTiles.GetCorridor(), root, localPos, false,
+                    CityMapTiles.GetCorridor(_rng), root, localPos, false,
                     size, _corridorColor,
                     CityMapSorting.LayerCorridor, CityMapSorting.OrderCorridor, false);
                 if (go == null)
