@@ -182,8 +182,9 @@ namespace Game.Player2D
                 if (Input.GetMouseButton(0))
                     TryFire();
             }
-            else if (Input.GetMouseButtonDown(0))
+            else if (Input.GetMouseButton(0))
             {
+                // 按住左键按 MeleeCooldown 连续挥砍，无需连点
                 TryMelee();
             }
         }

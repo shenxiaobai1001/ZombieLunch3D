@@ -217,10 +217,22 @@ namespace Game.Plant.Editor
 
         static string NaturalOrder(string path)
         {
-            // 1.png .. 11.png 按数字排
+            // 6.png / 10.png / boom_11 等按数字升序，避免 "10","11","6" 字符串乱序
             string name = Path.GetFileNameWithoutExtension(path);
             if (int.TryParse(name, out int n))
-                return n.ToString("D4");
+                return n.ToString("D6");
+            int start = -1, end = -1;
+            for (int i = 0; i < name.Length; i++)
+            {
+                if (char.IsDigit(name[i]))
+                {
+                    if (start < 0) start = i;
+                    end = i;
+                }
+                else if (start >= 0) break;
+            }
+            if (start >= 0 && int.TryParse(name.Substring(start, end - start + 1), out n))
+                return n.ToString("D6") + "_" + name;
             return name;
         }
 

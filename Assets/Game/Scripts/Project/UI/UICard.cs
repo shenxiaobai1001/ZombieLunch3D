@@ -9,8 +9,8 @@ using UnityEngine.UI;
 namespace Game.UI
 {
     /// <summary>
-    /// 按住右键在鼠标位置唤起植物环形选单；松开时在唤起点种植高亮植物。
-    /// Card 数量不写死，按配置列表 360° 均分。
+    /// 按住右键 0.6 秒唤起植物环形选单；选中后不立即种植。
+    /// 已选中时：点一下右键种一株；目标已有植物则跳过。
     /// </summary>
     public sealed class UICard : MonoBehaviour
     {
@@ -29,6 +29,10 @@ namespace Game.UI
         [Tooltip("指针判定半径（相对卡片中心）")]
         public float HoverRadius = 78f;
 
+        [Header("输入")]
+        [Tooltip("按住右键多久后唤起选单")]
+        public float OpenHoldSeconds = 0.6f;
+
         [Header("植物列表（空则用全部六种）")]
         public List<PlantType> Plants = new List<PlantType>();
 
@@ -39,15 +43,17 @@ namespace Game.UI
         RectTransform _root;
         readonly List<CardSlot> _cards = new List<CardSlot>(8);
 
-        bool _holding;
+        bool _rbHeld;
+        float _rbDownTime;
         bool _animating;
         float _animT;
         bool _opening;
         Vector2 _anchorScreen;
-        Vector2 _anchorWorld;
         int _hover = -1;
-        PlantType _pendingPlant;
-        bool _hasPending;
+
+        bool _hasSelection;
+        PlantType _selectedPlant;
+        bool _openedThisHold;
 
         [System.Serializable]
         public struct PlantIconEntry
@@ -75,7 +81,6 @@ namespace Game.UI
             EnsureEventSystem();
             if (Plants == null || Plants.Count == 0)
                 Plants = DefaultPlants();
-            // 根节点保持激活以接收 Update 输入；仅用 IsOpen 控制可见性
             IsOpen = false;
             SetCardsVisible(false);
         }
@@ -96,7 +101,6 @@ namespace Game.UI
                 return existing;
             }
 
-            // 优先实例化 UICard 预制体（带图标缓存）
             GameObject prefab = null;
             try { prefab = Loaded.Load<GameObject>("UI/UICard"); } catch { /* ignore */ }
 #if UNITY_EDITOR
@@ -190,24 +194,57 @@ namespace Game.UI
         {
             if (Player2DStats.Instance != null && Player2DStats.Instance.IsDead)
             {
-                if (_holding || IsOpen) ForceClose();
+                if (_rbHeld || IsOpen) ForceClose();
                 return;
             }
 
             if (Player2DVehicle.Instance != null && Player2DVehicle.Instance.IsDriving)
             {
-                if (_holding || IsOpen) ForceClose();
+                if (_rbHeld || IsOpen) ForceClose();
                 return;
             }
 
+            float now = Time.unscaledTime;
+            float openHold = Mathf.Max(0.05f, OpenHoldSeconds);
+
+            // Escape 清除当前选中，之后可再按住唤起选单换植物
+            if (Input.GetKeyDown(KeyCode.Escape) && !IsOpen)
+                _hasSelection = false;
+
             if (Input.GetMouseButtonDown(1))
-                BeginOpen();
+            {
+                _rbHeld = true;
+                _rbDownTime = now;
+                _openedThisHold = false;
+            }
 
-            if (_holding && Input.GetMouseButton(1))
-                UpdateHover();
+            if (_rbHeld && Input.GetMouseButton(1))
+            {
+                if (IsOpen)
+                {
+                    UpdateHover();
+                }
+                else if (!_openedThisHold && now - _rbDownTime >= openHold)
+                {
+                    // 按住满 0.6 秒唤起选单（可换植物）
+                    BeginOpen();
+                    _openedThisHold = true;
+                }
+            }
 
-            if (_holding && Input.GetMouseButtonUp(1))
-                BeginClose(commit: true);
+            if (_rbHeld && Input.GetMouseButtonUp(1))
+            {
+                if (IsOpen)
+                {
+                    BeginClose(commit: true);
+                }
+                else if (_hasSelection && !_openedThisHold)
+                {
+                    // 短按：种一株（未触发选单）
+                    TryPlantAtCursor(_selectedPlant);
+                }
+                _rbHeld = false;
+            }
 
             if (_animating)
                 TickAnim();
@@ -218,15 +255,12 @@ namespace Game.UI
             EnsureBuilt();
             if (_cards.Count == 0) return;
 
-            _holding = true;
             _opening = true;
             _animating = true;
             _animT = 0f;
             _hover = -1;
-            _hasPending = false;
             _anchorScreen = Input.mousePosition;
             PlaceRootAtScreen(_anchorScreen);
-            _anchorWorld = ScreenToWorld(_anchorScreen);
 
             IsOpen = true;
             SetCardsVisible(true);
@@ -243,15 +277,11 @@ namespace Game.UI
 
         void BeginClose(bool commit)
         {
-            _holding = false;
             if (commit && _hover >= 0 && _hover < _cards.Count)
             {
-                _pendingPlant = _cards[_hover].Type;
-                _hasPending = true;
-            }
-            else
-            {
-                _hasPending = false;
+                // 只选中，不立即种植
+                _selectedPlant = _cards[_hover].Type;
+                _hasSelection = true;
             }
 
             _opening = false;
@@ -261,8 +291,7 @@ namespace Game.UI
 
         void ForceClose()
         {
-            _holding = false;
-            _hasPending = false;
+            _rbHeld = false;
             _animating = false;
             IsOpen = false;
             SetCardsVisible(false);
@@ -304,11 +333,6 @@ namespace Game.UI
             {
                 IsOpen = false;
                 SetCardsVisible(false);
-                if (_hasPending)
-                {
-                    TryPlant(_pendingPlant, _anchorWorld);
-                    _hasPending = false;
-                }
             }
         }
 
@@ -343,17 +367,18 @@ namespace Game.UI
             }
         }
 
-        void TryPlant(PlantType type, Vector2 worldPos)
+        void TryPlantAtCursor(PlantType type)
         {
+            Vector2 worldPos = ScreenToWorld(Input.mousePosition);
             var mgr = PlantManager.Ensure();
+            if (mgr != null && mgr.HasPlantAt(worldPos))
+                return;
+
             var tune = mgr != null ? mgr.GetTune(type) : null;
             int cost = tune != null ? Mathf.Max(0, tune.SunCost) : 0;
             var stats = Player2DStats.Instance;
             if (stats == null || !stats.TrySpendSun(cost))
-            {
-                Debug.Log($"[UICard] 阳光不足，需要 {cost}");
                 return;
-            }
 
             int id = PlantSpawnApi.SpawnAt(type, worldPos);
             if (id < 0)
@@ -396,7 +421,6 @@ namespace Game.UI
                     Group = go.GetComponent<CanvasGroup>() ?? go.AddComponent<CanvasGroup>(),
                 };
 
-                // 关掉子节点射线，用整卡透明 Image 承接
                 var imgs = go.GetComponentsInChildren<Image>(true);
                 for (int i = 0; i < imgs.Length; i++)
                     imgs[i].raycastTarget = false;

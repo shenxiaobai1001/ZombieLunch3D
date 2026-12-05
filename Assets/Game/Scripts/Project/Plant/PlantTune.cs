@@ -15,7 +15,8 @@ namespace Game.Plant
         public float VisualScale = 1f;
 
         [Header("移动（仅站立可跟随）")]
-        public float MoveSpeed = 6f;
+        [Tooltip("默认略快于玩家 MoveSpeed(18)")]
+        public float MoveSpeed = 20f;
         public float FollowStopDistance = 1.6f;
 
         [Header("射击（豌豆/寒冰）")]
@@ -85,6 +86,7 @@ namespace Game.Plant
             {
                 case PlantType.PeaShooter:
                     t.MaxHp = 12f;
+                    t.MoveSpeed = 20f;
                     t.SitAttackCooldown = 0.55f;
                     t.AttackRange = 18f;
                     t.BulletDamage = 1f;
@@ -94,6 +96,7 @@ namespace Game.Plant
                     break;
                 case PlantType.IcePeaShooter:
                     t.MaxHp = 12f;
+                    t.MoveSpeed = 20f;
                     t.SitAttackCooldown = 0.6f;
                     t.AttackRange = 18f;
                     t.BulletDamage = 1f;
@@ -114,9 +117,9 @@ namespace Game.Plant
                 case PlantType.Papper:
                     t.MaxHp = 99f;
                     t.BoomDamage = 5f; // 正好秒杀满血普通僵尸
-                    t.PapperHalfWidth = 0.85f;
-                    t.PapperHalfLength = 12f;
-                    t.PapperFxCount = 7;
+                    t.PapperHalfWidth = 2.5f;
+                    t.PapperHalfLength = 48f;
+                    t.PapperFxCount = 11;
                     t.PapperFxHitRadius = 1.1f;
                     t.PapperFxScale = 1.1f;
                     t.BoomFxAnimFps = 14f;
@@ -136,7 +139,7 @@ namespace Game.Plant
                     t.HealAmount = 2f;
                     t.HealInterval = 10f;
                     t.SunProduceAmount = 25;
-                    t.MoveSpeed = 5.5f;
+                    t.MoveSpeed = 20f;
                     t.FollowStopDistance = 1.8f;
                     t.SunCost = 50;
                     break;

@@ -1,52 +1,59 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Game.CityMap
 {
     /// <summary>
     /// 加载并实例化 CityMap/Lots、Roads、Buildings 下的图块预制体。
-    /// 有美术精灵时原样使用；纯色占位才套尺寸/染色。
+    /// 默认只用这三目录；AllowScaleRefFallback=true（纯色模式）才回退 ScaleRefs / 染色。
     /// </summary>
     public static class CityMapTiles
     {
         public const string RootKey = "Game/CityMap";
         public const string AssetRoot = "Assets/Game/Resources_moved/Prefabs/Game/CityMap";
 
+        /// <summary>false=只用 Lots/Roads/Buildings 原样；true=缺美术时可回退 ScaleRefs 并染色。</summary>
+        public static bool AllowScaleRefFallback = false;
+
         static GameObject _lot1x1, _lot2x1, _lot1x2, _lot2x2, _lot3x1, _lot1x3;
         static GameObject _b1x1, _b2x1, _b1x2, _b2x2, _b3x1, _b1x3;
         static GameObject _roadH, _roadV, _roadX;
-        static GameObject[] _corridors = System.Array.Empty<GameObject>();
         static bool _loaded;
+        static bool _loadedWithScaleFallback;
 
         public static void EnsureLoaded()
         {
-            if (_loaded) return;
+            if (_loaded && _loadedWithScaleFallback == AllowScaleRefFallback) return;
             _loaded = true;
+            _loadedWithScaleFallback = AllowScaleRefFallback;
 
-            _lot1x1 = Load("Lots/Lot_1x1") ?? LoadScale("Lots/Ref_LotPad_1x1");
-            _lot2x1 = Load("Lots/Lot_2x1") ?? LoadScale("Lots/Ref_LotPad_2x1");
-            _lot1x2 = Load("Lots/Lot_1x2") ?? LoadScale("Lots/Ref_LotPad_1x2");
-            _lot2x2 = Load("Lots/Lot_2x2") ?? LoadScale("Lots/Ref_LotPad_2x2");
-            _lot3x1 = Load("Lots/Lot_3x1") ?? LoadScale("Lots/Ref_LotPad_3x1");
-            _lot1x3 = Load("Lots/Lot_1x3") ?? LoadScale("Lots/Ref_LotPad_1x3");
+            // 支持 Lot_1x1 / Lot1x1 / Lot1×1 等命名；有美术底图时优先用美术
+            _lot1x1 = ResolveLot("1x1") ?? ScaleOrNull("Lots/Ref_LotPad_1x1");
+            _lot2x1 = ResolveLot("2x1") ?? ScaleOrNull("Lots/Ref_LotPad_2x1");
+            _lot1x2 = ResolveLot("1x2") ?? ScaleOrNull("Lots/Ref_LotPad_1x2");
+            _lot2x2 = ResolveLot("2x2") ?? ScaleOrNull("Lots/Ref_LotPad_2x2");
+            _lot3x1 = ResolveLot("3x1") ?? ScaleOrNull("Lots/Ref_LotPad_3x1");
+            _lot1x3 = ResolveLot("1x3") ?? ScaleOrNull("Lots/Ref_LotPad_1x3");
 
-            _b1x1 = Load("Buildings/Building_B1x1") ?? LoadScale("Buildings/Ref_Building_B1x1");
-            _b2x1 = Load("Buildings/Building_B2x1") ?? LoadScale("Buildings/Ref_Building_B2x1");
-            _b1x2 = Load("Buildings/Building_B1x2") ?? LoadScale("Buildings/Ref_Building_B1x2");
-            _b2x2 = Load("Buildings/Building_B2x2") ?? LoadScale("Buildings/Ref_Building_B2x2");
-            _b3x1 = Load("Buildings/Building_B3x1") ?? LoadScale("Buildings/Ref_Building_B3x1");
-            _b1x3 = Load("Buildings/Building_B1x3") ?? LoadScale("Buildings/Ref_Building_B1x3");
+            _b1x1 = Load("Buildings/Building_B1x1") ?? ScaleOrNull("Buildings/Ref_Building_B1x1");
+            _b2x1 = Load("Buildings/Building_B2x1") ?? ScaleOrNull("Buildings/Ref_Building_B2x1");
+            _b1x2 = Load("Buildings/Building_B1x2") ?? ScaleOrNull("Buildings/Ref_Building_B1x2");
+            _b2x2 = Load("Buildings/Building_B2x2") ?? ScaleOrNull("Buildings/Ref_Building_B2x2");
+            _b3x1 = Load("Buildings/Building_B3x1") ?? ScaleOrNull("Buildings/Ref_Building_B3x1");
+            _b1x3 = Load("Buildings/Building_B1x3") ?? ScaleOrNull("Buildings/Ref_Building_B1x3");
 
-            _roadH = Load("Roads/Road_H") ?? LoadScale("Roads/Ref_Road_H_AlongLot1x1");
-            _roadV = Load("Roads/Road_V") ?? LoadScale("Roads/Ref_Road_V_AlongLot1x1");
-            _roadX = Load("Roads/Road_X") ?? LoadScale("Roads/Ref_Road_Intersection_12x12");
-            _corridors = LoadCorridorVariants();
+            _roadH = Load("Roads/Road_H") ?? ScaleOrNull("Roads/Ref_Road_H_AlongLot1x1");
+            _roadV = Load("Roads/Road_V") ?? ScaleOrNull("Roads/Ref_Road_V_AlongLot1x1");
+            _roadX = Load("Roads/Road_X") ?? ScaleOrNull("Roads/Ref_Road_Intersection_12x12");
         }
 
         public static void InvalidateCache()
         {
             _loaded = false;
-            _corridors = System.Array.Empty<GameObject>();
+        }
+
+        static GameObject ScaleOrNull(string relativeUnderScaleRefs)
+        {
+            return AllowScaleRefFallback ? LoadScale(relativeUnderScaleRefs) : null;
         }
 
         public static GameObject GetLot(CityLotSize size)
@@ -90,32 +97,6 @@ namespace Game.CityMap
             return _roadX != null ? _roadX : _roadH;
         }
 
-        public static GameObject GetCorridor()
-        {
-            return GetCorridor(null);
-        }
-
-        /// <summary>名称含 Corridor 的马路预制体随机一种；没有则回退 ScaleRef。</summary>
-        public static GameObject GetCorridor(System.Random rng)
-        {
-            EnsureLoaded();
-            if (_corridors == null || _corridors.Length == 0)
-                return LoadScale("Roads/Ref_Corridor_Strip");
-            int i = rng != null
-                ? rng.Next(_corridors.Length)
-                : Random.Range(0, _corridors.Length);
-            return _corridors[i];
-        }
-
-        public static int CorridorVariantCount
-        {
-            get
-            {
-                EnsureLoaded();
-                return _corridors != null ? _corridors.Length : 0;
-            }
-        }
-
         /// <summary>
         /// 实例化 Lots/Roads/占位建筑：
         /// - 有美术精灵 → 原样用预制体（方便你直接替换 Lots/Roads 内容）
@@ -135,11 +116,12 @@ namespace Game.CityMap
         {
             if (prefab == null) return null;
 
-            if (LooksLikeArtPrefab(prefab))
+            // 美术模式：Lots/Roads 预制体一律原样实例化，不染色、不改尺寸
+            if (!AllowScaleRefFallback || LooksLikeArtPrefab(prefab))
             {
                 return InstantiateArtPrefab(
                     prefab, parent, localOrWorldPos, worldSpace,
-                    sortingLayer, sortingOrder, enableCollider, size, colliderScale);
+                    enableCollider, size, colliderScale);
             }
 
             return CityMapScaleRefs.InstantiateVisual(
@@ -152,8 +134,6 @@ namespace Game.CityMap
             Transform parent,
             Vector3 localOrWorldPos,
             bool worldSpace,
-            string sortingLayer,
-            int sortingOrder,
             bool enableCollider,
             Vector2 sizeHint,
             float colliderScale)
@@ -167,19 +147,7 @@ namespace Game.CityMap
             var label = go.transform.Find("SizeLabel");
             if (label != null) label.gameObject.SetActive(false);
 
-            float y = go.transform.position.y;
-            var srs = go.GetComponentsInChildren<SpriteRenderer>(true);
-            for (int i = 0; i < srs.Length; i++)
-            {
-                var sr = srs[i];
-                if (sr == null) continue;
-                if (!string.IsNullOrEmpty(sortingLayer))
-                    sr.sortingLayerName = sortingLayer;
-                // 保持相对层级，只抬到约定层
-                if (sr.sortingOrder < sortingOrder)
-                    sr.sortingOrder = sortingOrder + i;
-                CityMapSorting.ApplySprite(sr, sortingOrder, y, i);
-            }
+            // 不改 sortingLayer / sortingOrder，保留 Lots/Roads 预制体自身层级
 
             var box = go.GetComponent<BoxCollider2D>();
             if (enableCollider)
@@ -235,45 +203,71 @@ namespace Game.CityMap
             return false;
         }
 
-        static GameObject[] LoadCorridorVariants()
+        /// <summary>
+        /// 解析地块：优先带美术的 Lot 预制体。
+        /// 认 Lot_1x1、Lot1x1、Lot1×1（乘号）等同尺寸命名。
+        /// </summary>
+        static GameObject ResolveLot(string sizeKey)
         {
-            var list = new List<GameObject>(8);
-            var seen = new HashSet<string>();
+            GameObject canonical = Load($"Lots/Lot_{sizeKey}");
+            GameObject bestArt = null;
+            GameObject bestAny = canonical;
 
-            void Add(GameObject go)
+            void Consider(GameObject go)
             {
                 if (go == null) return;
-                if (!seen.Add(go.name)) return;
-                list.Add(go);
+                if (bestAny == null) bestAny = go;
+                if (LooksLikeArtPrefab(go))
+                {
+                    if (bestArt == null) bestArt = go;
+                }
             }
 
-            // 固定名优先
-            Add(Load("Roads/Corridor"));
+            Consider(canonical);
 
 #if UNITY_EDITOR
-            // 扫描 Roads 下文件名含 Corridor 的预制体（Corridor_A / CorridorWood 等）
-            string roadsDir = $"{AssetRoot}/Roads";
-            if (UnityEditor.AssetDatabase.IsValidFolder(roadsDir))
+            string lotsDir = $"{AssetRoot}/Lots";
+            if (UnityEditor.AssetDatabase.IsValidFolder(lotsDir))
             {
-                var guids = UnityEditor.AssetDatabase.FindAssets("t:Prefab", new[] { roadsDir });
+                string want = NormalizeLotSizeKey(sizeKey);
+                var guids = UnityEditor.AssetDatabase.FindAssets("t:Prefab", new[] { lotsDir });
                 for (int i = 0; i < guids.Length; i++)
                 {
                     string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guids[i]);
-                    string file = System.IO.Path.GetFileNameWithoutExtension(path);
-                    if (file.IndexOf("Corridor", System.StringComparison.OrdinalIgnoreCase) < 0)
-                        continue;
-                    // 不要 ScaleRefs 里的对照
                     if (path.IndexOf("/ScaleRefs/", System.StringComparison.OrdinalIgnoreCase) >= 0)
                         continue;
-                    Add(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path));
+                    string file = System.IO.Path.GetFileNameWithoutExtension(path);
+                    if (!LotFileMatchesSize(file, want)) continue;
+                    Consider(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path));
                 }
             }
 #endif
 
-            if (list.Count == 0)
-                Add(LoadScale("Roads/Ref_Corridor_Strip"));
+            return bestArt != null ? bestArt : bestAny;
+        }
 
-            return list.ToArray();
+        static string NormalizeLotSizeKey(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            // × ✕ ＊ * 等乘号 → x；去掉下划线/空格
+            var sb = new System.Text.StringBuilder(s.Length);
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (c == '_' || c == ' ' || c == '-') continue;
+                if (c == '×' || c == '✕' || c == '＊' || c == '*') c = 'x';
+                sb.Append(char.ToLowerInvariant(c));
+            }
+            return sb.ToString();
+        }
+
+        static bool LotFileMatchesSize(string fileName, string wantSizeKey)
+        {
+            string n = NormalizeLotSizeKey(fileName);
+            // Lot1x1 / lot_1x1 → 以 lot + size 结尾或等于
+            if (n == "lot" + wantSizeKey) return true;
+            if (n.EndsWith(wantSizeKey) && n.StartsWith("lot")) return true;
+            return false;
         }
 
         static GameObject Load(string relativeUnderCityMap)

@@ -39,7 +39,6 @@ namespace Game.CityMap
         [Header("2D 外观")]
         public Color LotPadColor = new Color(0.75f, 0.72f, 0.65f);
         public Color RoadColor = new Color(0.22f, 0.22f, 0.24f);
-        public Color CorridorColor = new Color(0.95f, 0.85f, 0.35f);
         [Tooltip("用 CityMap/Buildings·Lots·Roads（或 ScaleRefs）纯色图块预制体")]
         public bool UseScaleRefPrefabs = true;
 
@@ -533,7 +532,6 @@ namespace Game.CityMap
         void AddProceduralSlots(Transform root, CityLotSize size, System.Random rng)
         {
             float u = CityMapMetrics.UnitMeters;
-            float c = CityMapMetrics.CorridorWidth;
 
             switch (size)
             {
@@ -548,7 +546,6 @@ namespace Game.CityMap
                         var b = CityMapMetrics.TwinBuildingSizeOn2x1();
                         AddSlot(root, "Slot_L", CityBuildingFootprint.B1x1, false, b, new Vector3(-u * 0.5f, 0f, 0f));
                         AddSlot(root, "Slot_R", CityBuildingFootprint.B1x1, false, b, new Vector3(u * 0.5f, 0f, 0f));
-                        AddCorridor(root, new Vector2(c, u - c), Vector3.zero);
                     }
                     else
                     {
@@ -563,7 +560,6 @@ namespace Game.CityMap
                         var b = CityMapMetrics.TwinBuildingSizeOn1x2();
                         AddSlot(root, "Slot_S", CityBuildingFootprint.B1x1, false, b, new Vector3(0f, -u * 0.5f, 0f));
                         AddSlot(root, "Slot_N", CityBuildingFootprint.B1x1, false, b, new Vector3(0f, u * 0.5f, 0f));
-                        AddCorridor(root, new Vector2(u - c, c), Vector3.zero);
                     }
                     else
                     {
@@ -584,8 +580,6 @@ namespace Game.CityMap
                         AddSlot(root, "Slot_L", CityBuildingFootprint.B1x1, false, b, new Vector3(-u, 0f, 0f));
                         AddSlot(root, "Slot_M", CityBuildingFootprint.B1x1, false, b, Vector3.zero);
                         AddSlot(root, "Slot_R", CityBuildingFootprint.B1x1, false, b, new Vector3(u, 0f, 0f));
-                        AddCorridor(root, new Vector2(c, u - c), new Vector3(-u * 0.5f, 0f, 0f));
-                        AddCorridor(root, new Vector2(c, u - c), new Vector3(u * 0.5f, 0f, 0f));
                     }
                     break;
 
@@ -601,8 +595,6 @@ namespace Game.CityMap
                         AddSlot(root, "Slot_S", CityBuildingFootprint.B1x1, false, b, new Vector3(0f, -u, 0f));
                         AddSlot(root, "Slot_M", CityBuildingFootprint.B1x1, false, b, Vector3.zero);
                         AddSlot(root, "Slot_N", CityBuildingFootprint.B1x1, false, b, new Vector3(0f, u, 0f));
-                        AddCorridor(root, new Vector2(u - c, c), new Vector3(0f, -u * 0.5f, 0f));
-                        AddCorridor(root, new Vector2(u - c, c), new Vector3(0f, u * 0.5f, 0f));
                     }
                     break;
 
@@ -616,7 +608,7 @@ namespace Game.CityMap
         void Add2x2Slots(Transform root, System.Random rng)
         {
             float u = CityMapMetrics.UnitMeters;
-            float c = CityMapMetrics.CorridorWidth;
+            float gap = CityMapMetrics.CorridorWidth;
             int mode = rng.Next(0, 5);
             Vector3[] centers =
             {
@@ -625,36 +617,30 @@ namespace Game.CityMap
                 new Vector3(-u * 0.5f, u * 0.5f, 0f),
                 new Vector3(u * 0.5f, u * 0.5f, 0f),
             };
-            var cell = new Vector2(u - c, u - c);
+            var cell = new Vector2(u - gap, u - gap);
 
             switch (mode)
             {
                 case 0: // four 1x1
                     for (int i = 0; i < 4; i++)
                         AddSlot(root, "Slot_" + i, CityBuildingFootprint.B1x1, false, cell, centers[i]);
-                    AddCorridor(root, new Vector2(u * 2f - c, c), Vector3.zero);
-                    AddCorridor(root, new Vector2(c, u * 2f - c), Vector3.zero);
                     break;
                 case 1: // three + facility
                     for (int i = 0; i < 4; i++)
                         AddSlot(root, i == 3 ? "FacilitySlot" : "Slot_" + i,
                             CityBuildingFootprint.B1x1, i == 3, cell, centers[i]);
-                    AddCorridor(root, new Vector2(u * 2f - c, c), Vector3.zero);
-                    AddCorridor(root, new Vector2(c, u * 2f - c), Vector3.zero);
                     break;
                 case 2: // two 2x1
                     AddSlot(root, "Slot_S", CityBuildingFootprint.B2x1, false,
                         CityMapMetrics.BuildingSize(CityBuildingFootprint.B2x1), new Vector3(0f, -u * 0.5f, 0f));
                     AddSlot(root, "Slot_N", CityBuildingFootprint.B2x1, false,
                         CityMapMetrics.BuildingSize(CityBuildingFootprint.B2x1), new Vector3(0f, u * 0.5f, 0f));
-                    AddCorridor(root, new Vector2(u * 2f - c, c), Vector3.zero);
                     break;
                 case 3: // two 1x2
                     AddSlot(root, "Slot_W", CityBuildingFootprint.B1x2, false,
                         CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x2), new Vector3(-u * 0.5f, 0f, 0f));
                     AddSlot(root, "Slot_E", CityBuildingFootprint.B1x2, false,
                         CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x2), new Vector3(u * 0.5f, 0f, 0f));
-                    AddCorridor(root, new Vector2(c, u * 2f - c), Vector3.zero);
                     break;
                 default: // one large
                     AddSlot(root, "Slot_0", CityBuildingFootprint.B2x2, false,
@@ -672,33 +658,6 @@ namespace Game.CityMap
             slot.RequiredFootprint = footprint;
             slot.IsOpenFacility = facility;
             slot.SlotSize = slotSize;
-        }
-
-        void AddCorridor(Transform root, Vector2 size, Vector3 localPos)
-        {
-            GameObject go = null;
-            if (UseScaleRefPrefabs)
-            {
-                go = CityMapTiles.InstantiateVisual(
-                    CityMapTiles.GetCorridor(),
-                    root, localPos, false,
-                    size, CorridorColor,
-                    CityMapSorting.LayerCorridor, CityMapSorting.OrderCorridor,
-                    enableCollider: false);
-            }
-
-            if (go == null)
-            {
-                go = CityMapSpriteUtil.CreateSpriteQuad(
-                    root, "Corridor", size, CorridorColor, localPos,
-                    CityMapSorting.LayerCorridor, CityMapSorting.OrderCorridor,
-                    worldSpace: false, addCollider: false);
-            }
-            else go.name = "Corridor";
-
-            var marker = go.GetComponent<CityBlockMarker>();
-            if (marker == null) marker = go.AddComponent<CityBlockMarker>();
-            marker.Kind = CityBlockKind.Corridor;
         }
 
         void SpawnOwnedRoads(CityLotInstance lot)

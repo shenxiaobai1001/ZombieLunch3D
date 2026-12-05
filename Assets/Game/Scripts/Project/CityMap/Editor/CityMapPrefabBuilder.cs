@@ -77,6 +77,18 @@ namespace Game.CityMap.Editor
         [MenuItem("Game/City Map/Refresh Catalog From Building Folders")]
         public static void RefreshCatalogFromBuildingFolders()
         {
+            int n = RefreshCatalogFromBuildingFoldersSilent(allowSolidFallback: true);
+            string msg = n < 0
+                ? "尺寸文件夹为空，已写入纯色占位 Catalog。"
+                : $"已从文件夹收录 {n} 个建筑/设施预制体到 CityBuildingCatalog。\n" +
+                  "请再打开 Square Map Generator →「在当前场景生成地图」。";
+            EditorUtility.DisplayDialog("City Map Catalog", msg, "OK");
+            Selection.activeObject = AssetDatabase.LoadAssetAtPath<CityBuildingCatalog>(CatalogPath);
+        }
+
+        /// <summary>无弹窗刷新 Catalog；返回收录数量，空目录且写了纯色占位时返回 -1。</summary>
+        public static int RefreshCatalogFromBuildingFoldersSilent(bool allowSolidFallback = false)
+        {
             EnsureFolders();
             var catalog = AssetDatabase.LoadAssetAtPath<CityBuildingCatalog>(CatalogPath);
             if (catalog == null)
@@ -102,24 +114,21 @@ namespace Game.CityMap.Editor
             n += ScanFolderInto(catalog, $"{BuildingDir}/B1x3", CityBuildingFootprint.B1x3, false);
             n += ScanFolderInto(catalog, FacilityDir, CityBuildingFootprint.B1x1, true);
 
-            // 若尺寸夹全空，保留/生成占位库，避免地图空白
-            if (n == 0)
+            if (n == 0 && allowSolidFallback)
             {
                 Debug.LogWarning("[CityMap] Buildings/B* 与 Facilities 下没有预制体，回退生成纯色占位库。");
                 CreateBuildingLibraryAndCatalog();
-                n = -1;
+                EditorUtility.SetDirty(catalog);
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+                return -1;
             }
 
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-
-            string msg = n < 0
-                ? "尺寸文件夹为空，已写入纯色占位 Catalog。"
-                : $"已从文件夹收录 {n} 个建筑/设施预制体到 CityBuildingCatalog。\n" +
-                  "请再打开 Square Map Generator →「在当前场景生成地图」。";
-            EditorUtility.DisplayDialog("City Map Catalog", msg, "OK");
-            Selection.activeObject = catalog;
+            Debug.Log($"[CityMap] Catalog 已刷新，收录 {n} 个 Buildings/Facilities 预制体。");
+            return n;
         }
 
         static int ScanFolderInto(
@@ -232,7 +241,6 @@ namespace Game.CityMap.Editor
             var cLot = new Color(0.78f, 0.74f, 0.66f);
             var cRoad = new Color(0.22f, 0.22f, 0.24f);
             var cRoadX = new Color(0.18f, 0.18f, 0.20f);
-            var cCorridor = new Color(0.95f, 0.85f, 0.35f);
             var cB1 = new Color(0.35f, 0.55f, 0.95f);
             var cB2x1 = new Color(0.20f, 0.80f, 0.85f);
             var cB1x2 = new Color(0.20f, 0.70f, 0.55f);
@@ -241,7 +249,6 @@ namespace Game.CityMap.Editor
             var cB1x3 = new Color(0.40f, 0.30f, 0.55f);
 
             float road = CityMapMetrics.RoadWidth;
-            float unit = CityMapMetrics.UnitMeters;
             var lot1 = CityMapMetrics.LotSize(CityLotSize.Lot1x1);
 
             // —— Lots ——
@@ -264,7 +271,6 @@ namespace Game.CityMap.Editor
             SaveColorTile($"{RoadDir}/Road_H.prefab", "Road_H", new Vector2(lot1.x, road), sprWhite, cRoad, CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, CityBlockKind.Road, default, default, false);
             SaveColorTile($"{RoadDir}/Road_V.prefab", "Road_V", new Vector2(road, lot1.y), sprWhite, cRoad, CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, CityBlockKind.Road, default, default, false);
             SaveColorTile($"{RoadDir}/Road_X.prefab", "Road_X", new Vector2(road, road), sprWhite, cRoadX, CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, CityBlockKind.Road, default, default, false);
-            SaveColorTile($"{RoadDir}/Corridor.prefab", "Corridor", new Vector2(CityMapMetrics.CorridorWidth, unit - CityMapMetrics.CorridorWidth), sprWhite, cCorridor, CityMapSorting.LayerCorridor, CityMapSorting.OrderCorridor, CityBlockKind.Corridor, default, default, false);
 
             // —— ScaleRefs 同步（方便对照）——
             CreateFolderRecursive(ScaleRefDir + "/Lots");
@@ -285,7 +291,6 @@ namespace Game.CityMap.Editor
             SaveColorTile($"{ScaleRefDir}/Roads/Ref_Road_H_AlongLot1x1.prefab", "Ref_Road_H_AlongLot1x1", new Vector2(lot1.x, road), sprWhite, cRoad, CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, CityBlockKind.Road, default, default, false);
             SaveColorTile($"{ScaleRefDir}/Roads/Ref_Road_V_AlongLot1x1.prefab", "Ref_Road_V_AlongLot1x1", new Vector2(road, lot1.y), sprWhite, cRoad, CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, CityBlockKind.Road, default, default, false);
             SaveColorTile($"{ScaleRefDir}/Roads/Ref_Road_Intersection_12x12.prefab", "Ref_Road_Intersection_12x12", new Vector2(road, road), sprWhite, cRoadX, CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, CityBlockKind.Road, default, default, false);
-            SaveColorTile($"{ScaleRefDir}/Roads/Ref_Corridor_Strip.prefab", "Ref_Corridor_Strip", new Vector2(CityMapMetrics.CorridorWidth, unit - CityMapMetrics.CorridorWidth), sprWhite, cCorridor, CityMapSorting.LayerCorridor, CityMapSorting.OrderCorridor, CityBlockKind.Corridor, default, default, false);
 
             CityMapTiles.InvalidateCache();
             AssetDatabase.SaveAssets();

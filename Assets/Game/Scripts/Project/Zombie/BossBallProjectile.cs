@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DG.Tweening;
 using Game.CityMap;
 using Game.Plant;
@@ -8,6 +9,7 @@ namespace Game.Zombie
 {
     /// <summary>
     /// Boss 冰/火球：朝发射方向直线前进；撞建筑消失；碰玩家受伤；碰植物直接杀死。
+    /// 可被豌豆 / 玩家子弹打掉。
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D))]
     public sealed class BossBallProjectile : MonoBehaviour
@@ -26,9 +28,12 @@ namespace Game.Zombie
         [Tooltip("消失/爆炸音效；默认火爆辣椒 jalapeno")]
         public string HitSfx = "Game/Plant/jalapeno";
 
+        static readonly List<BossBallProjectile> Active = new List<BossBallProjectile>(16);
+
         Rigidbody2D _body;
         float _spawnTime;
         bool _dead;
+        bool _registered;
         Transform _flipRoot;
         Transform _fireRoot;
         Vector3 _flipBaseScale = Vector3.one;
@@ -106,6 +111,7 @@ namespace Game.Zombie
             ApplyFacing();
             PlayAppearScale();
             ApplySorting();
+            RegisterActive();
         }
 
         void PlayAppearScale()
@@ -150,12 +156,79 @@ namespace Game.Zombie
             if (_sprites == null || _sprites.Length == 0)
                 CacheSprites();
             ApplySorting();
+            RegisterActive();
         }
 
         void OnDisable()
         {
+            UnregisterActive();
             _scaleTween?.Kill();
             _scaleTween = null;
+        }
+
+        void RegisterActive()
+        {
+            if (_registered) return;
+            Active.Add(this);
+            _registered = true;
+        }
+
+        void UnregisterActive()
+        {
+            if (!_registered) return;
+            Active.Remove(this);
+            _registered = false;
+        }
+
+        /// <summary>豌豆/玩家子弹扫掠：命中则打掉球并返回 true（子弹应消失）。</summary>
+        public static bool TryHitByBulletSweep(Vector2 from, Vector2 to, float bulletRadius)
+        {
+            if (Active.Count == 0) return false;
+
+            float bestAlong = float.MaxValue;
+            BossBallProjectile best = null;
+            for (int i = 0; i < Active.Count; i++)
+            {
+                var ball = Active[i];
+                if (ball == null || ball._dead) continue;
+                Vector2 pos = ball._body != null ? ball._body.position : (Vector2)ball.transform.position;
+                float r = Mathf.Max(0.2f, ball.HitRadius) + Mathf.Max(0.05f, bulletRadius);
+                if (DistancePointToSegment(pos, from, to) > r) continue;
+
+                float along = ProjectAlongSegment(pos, from, to);
+                if (along < -0.05f || along > 1.05f) continue;
+                along = Mathf.Clamp01(along);
+                if (along >= bestAlong) continue;
+                bestAlong = along;
+                best = ball;
+            }
+
+            if (best == null) return false;
+            best.DestroyByBullet();
+            return true;
+        }
+
+        /// <summary>物理触发命中（玩家子弹 Collider）。</summary>
+        public void DestroyByBullet()
+        {
+            Despawn();
+        }
+
+        static float DistancePointToSegment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float len2 = ab.sqrMagnitude;
+            if (len2 < 1e-8f) return (p - a).magnitude;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / len2);
+            return (p - (a + ab * t)).magnitude;
+        }
+
+        static float ProjectAlongSegment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float len2 = ab.sqrMagnitude;
+            if (len2 < 1e-8f) return 0f;
+            return Vector2.Dot(p - a, ab) / len2;
         }
 
         void ApplySorting()

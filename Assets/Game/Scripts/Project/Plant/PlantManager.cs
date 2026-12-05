@@ -251,6 +251,16 @@ namespace Game.Plant
             if (TunePapper.TriggerAnimFps < 1f) TunePapper.TriggerAnimFps = 10f;
             if (TunePapper.MaxHp < 10f) TunePapper.MaxHp = 99f;
             if (TunePapper.BoomDamage < 5f) TunePapper.BoomDamage = 5f;
+            // 旧场景半宽/半长过窄，十字会漏杀
+            if (TunePapper.PapperHalfWidth < 2f) TunePapper.PapperHalfWidth = 2.5f;
+            if (TunePapper.PapperHalfLength < 24f) TunePapper.PapperHalfLength = 48f;
+            if (TunePapper.PapperFxCount < 9) TunePapper.PapperFxCount = 11;
+
+            // 跟随速度：略快于玩家默认 18
+            if (TunePea.MoveSpeed < 18f) TunePea.MoveSpeed = 20f;
+            if (TuneIcePea.MoveSpeed < 18f) TuneIcePea.MoveSpeed = 20f;
+            if (TuneSun.MoveSpeed > 0.01f && TuneSun.MoveSpeed < 18f) TuneSun.MoveSpeed = 20f;
+
             // 兼容旧场景里向日葵间隔
             if (Mathf.Approximately(TuneSun.HealInterval, 2.5f) ||
                 Mathf.Approximately(TuneSun.HealInterval, 5f) ||
@@ -539,6 +549,15 @@ namespace Game.Plant
         bool IsPlantOccupied(Vector2 pos, float minDist)
         {
             return IsPlantOccupiedRect(pos, minDist, minDist);
+        }
+
+        /// <summary>目标点是否已有植物（按生成占位间隔）。</summary>
+        public bool HasPlantAt(Vector2 pos)
+        {
+            EnsureReady();
+            float x = SpawnSpacingX > 0.01f ? SpawnSpacingX : SpawnMinSpacing;
+            float y = SpawnSpacingY > 0.01f ? SpawnSpacingY : SpawnMinSpacing;
+            return IsPlantOccupiedRect(pos, x * 0.5f, y * 0.5f);
         }
 
         bool IsPlantOccupiedRect(Vector2 pos, float spacingX, float spacingY)
@@ -1169,7 +1188,7 @@ namespace Game.Plant
             s.State = s.Type == PlantType.SunFlower ? PlantState.Idle : PlantState.Move;
             Vector2 desired = to.normalized;
             float spd = tune.MoveSpeed;
-            if (s.Type == PlantType.SunFlower && spd < 0.5f) spd = 5.5f;
+            if (s.Type == PlantType.SunFlower && spd < 0.5f) spd = 20f;
             if (s.CrowdBlocked)
                 spd *= 0.75f;
             s.Vel = desired * Mathf.Max(0.5f, spd);

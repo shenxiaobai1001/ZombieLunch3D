@@ -73,7 +73,7 @@ SpriteRenderer:
   m_SortingLayerID: -1174470424
   m_SortingLayer: 6
   m_SortingOrder: 800
-  m_Sprite: {fileID: 21300000, guid: 3eabb9f855f007243947a49f5c059617, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 7933c7a095640b84290d0ba3739b7452, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -132,11 +132,6 @@ MonoBehaviour:
   AnimRoot: {fileID: 1632511123922336347}
   Renderer: {fileID: 3543892065868370557}
   Frames:
-  - {fileID: 21300000, guid: 3eabb9f855f007243947a49f5c059617, type: 3}
-  - {fileID: 21300000, guid: 762a3090aff24334d9dece913f2e129a, type: 3}
-  - {fileID: 21300000, guid: 59d217ac9cf1ba64fb3b50c2173ce479, type: 3}
-  - {fileID: 21300000, guid: 7e68b27a5e68da248b2c7bb0d81755d5, type: 3}
-  - {fileID: 21300000, guid: d18881baca741e340bafa60b3856542c, type: 3}
   - {fileID: 21300000, guid: 7933c7a095640b84290d0ba3739b7452, type: 3}
   - {fileID: 21300000, guid: 41b50f1542f1d7e48951401a4ef415f1, type: 3}
   - {fileID: 21300000, guid: 3614d3dffd269fe4daf2651127f2c047, type: 3}

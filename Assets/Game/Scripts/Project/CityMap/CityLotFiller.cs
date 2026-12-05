@@ -4,7 +4,8 @@ using UnityEngine;
 namespace Game.CityMap
 {
     /// <summary>
-    /// 扫描子节点上的 CityBuildingSlot，用 ScaleRefs / Catalog 填充 2D 建筑。
+    /// 扫描子节点上的 CityBuildingSlot，用 Buildings Catalog（或文件夹）填充建筑；
+    /// UseScaleRefPrefabs 时才回退纯色占位。
     /// </summary>
     public sealed class CityLotFiller : MonoBehaviour
     {
@@ -43,11 +44,22 @@ namespace Game.CityMap
                 var variant = Catalog != null
                     ? Catalog.Pick(slot.RequiredFootprint, slot.IsOpenFacility, rng, slot.ForceTypeId)
                     : null;
-                if (variant == null)
+
+                // 该尺寸 Catalog 为空时，尝试同族其它尺寸，再扫 Buildings 文件夹
+                if (!IsUsableBuildingPrefab(variant))
+                    variant = Catalog != null
+                        ? Catalog.PickFallbackFootprint(slot.RequiredFootprint, slot.IsOpenFacility, rng)
+                        : null;
+                if (!IsUsableBuildingPrefab(variant))
+                    variant = TryLoadBuildingFromFolder(slot.RequiredFootprint, slot.IsOpenFacility, rng);
+
+                if (!IsUsableBuildingPrefab(variant) && UseScaleRefPrefabs)
                     variant = FallbackVariant(slot.RequiredFootprint, slot.IsOpenFacility);
+
                 if (variant == null)
                 {
-                    Debug.LogWarning($"[CityMap] 无可用变体 footprint={slot.RequiredFootprint} facility={slot.IsOpenFacility}", slot);
+                    if (UseScaleRefPrefabs)
+                        Debug.LogWarning($"[CityMap] 无可用变体 footprint={slot.RequiredFootprint}", slot);
                     continue;
                 }
 
@@ -66,6 +78,7 @@ namespace Game.CityMap
             if (color.a < 0.01f || (color == Color.white && variant.TypeId != "Default"))
                 color = ColorFromTypeId(variant.TypeId, slot.IsOpenFacility);
 
+            // 纯色占位才用约定层；美术建筑保持预制体自身 sorting，不改层级
             string layer = slot.IsOpenFacility ? CityMapSorting.LayerFacility : CityMapSorting.LayerBuilding;
             int order = slot.IsOpenFacility
                 ? CityMapSorting.OrderFacility
@@ -74,17 +87,17 @@ namespace Game.CityMap
             bool solid = !slot.IsOpenFacility;
             GameObject go = null;
 
-            // 1) 优先：Catalog 里登记的真实建筑预制体（你放到 Buildings/B1x1 等目录的）
-            if (IsCatalogPrefabVariant(variant))
+            // 1) Buildings/ 预制体原样实例化（不改 sortingLayer / order）
+            if (IsUsableBuildingPrefab(variant))
             {
-                go = Object.Instantiate(variant.gameObject, slot.transform);
+                var prefab = ResolvePrefabRoot(variant);
+                go = Object.Instantiate(prefab, slot.transform);
                 go.transform.localPosition = Vector3.zero;
                 go.transform.localRotation = Quaternion.identity;
                 go.transform.localScale = Vector3.one;
-                ApplyBuildingSorting(go, layer, order);
             }
 
-            // 2) 回退：纯色 Building_B* / ScaleRef 占位
+            // 2) 仅纯色模式：Building_B* / ScaleRef / 色块占位
             if (go == null && UseScaleRefPrefabs && !slot.IsOpenFacility)
             {
                 go = CityMapTiles.InstantiateVisual(
@@ -94,7 +107,7 @@ namespace Game.CityMap
                     enableCollider: true, colliderScale: 0.86f);
             }
 
-            if (go == null)
+            if (go == null && UseScaleRefPrefabs)
             {
                 go = CityMapSpriteUtil.CreateSpriteQuad(
                     slot.transform, variant.TypeId, size, color, Vector3.zero,
@@ -107,6 +120,9 @@ namespace Game.CityMap
                     box.size = size * 0.86f;
                 }
             }
+
+            // 美术模式且无预制体 → 空槽，不强行纯色
+            if (go == null) return null;
 
             go.name = string.IsNullOrEmpty(variant.TypeId) ? go.name : variant.TypeId;
 
@@ -127,29 +143,76 @@ namespace Game.CityMap
             return go;
         }
 
-        static bool IsCatalogPrefabVariant(CityBuildingVariant variant)
+        /// <summary>临时色块 fallback 不算；Catalog / Buildings 文件夹预制体算。</summary>
+        static bool IsUsableBuildingPrefab(CityBuildingVariant variant)
         {
             if (variant == null) return false;
             var go = variant.gameObject;
             if (go == null) return false;
-            // 运行时临时 fallback（HideAndDontSave）不算
             if ((go.hideFlags & HideFlags.HideAndDontSave) != 0) return false;
-            // Catalog 引用的是预制体资源：不在任何场景里
+#if UNITY_EDITOR
+            if (UnityEditor.PrefabUtility.IsPartOfPrefabAsset(go)) return true;
+            if (UnityEditor.PrefabUtility.GetCorrespondingObjectFromSource(go) != null) return true;
+#endif
+            // 预制体资源不在场景；场景里已存在的实例不算「库资源」
             return !go.scene.IsValid();
         }
 
-        static void ApplyBuildingSorting(GameObject go, string layer, int order)
+        static GameObject ResolvePrefabRoot(CityBuildingVariant variant)
         {
-            if (go == null) return;
-            float y = go.transform.position.y;
-            var srs = go.GetComponentsInChildren<SpriteRenderer>(true);
-            for (int i = 0; i < srs.Length; i++)
+            var go = variant.gameObject;
+#if UNITY_EDITOR
+            if (UnityEditor.PrefabUtility.IsPartOfPrefabAsset(go))
+                return go;
+            var src = UnityEditor.PrefabUtility.GetCorrespondingObjectFromSource(go);
+            if (src != null) return src;
+#endif
+            return go;
+        }
+
+        /// <summary>编辑器下直接从 Buildings/B* 或 Facilities 抽一个预制体。</summary>
+        static CityBuildingVariant TryLoadBuildingFromFolder(
+            CityBuildingFootprint footprint, bool facility, System.Random rng)
+        {
+#if UNITY_EDITOR
+            string folder = facility
+                ? $"{CityMapTiles.AssetRoot}/Facilities"
+                : $"{CityMapTiles.AssetRoot}/Buildings/{FootprintFolderName(footprint)}";
+            if (!UnityEditor.AssetDatabase.IsValidFolder(folder)) return null;
+
+            var guids = UnityEditor.AssetDatabase.FindAssets("t:Prefab", new[] { folder });
+            if (guids == null || guids.Length == 0) return null;
+
+            var list = new List<CityBuildingVariant>(guids.Length);
+            for (int i = 0; i < guids.Length; i++)
             {
-                var sr = srs[i];
-                if (sr == null) continue;
-                if (!string.IsNullOrEmpty(layer))
-                    sr.sortingLayerName = layer;
-                CityMapSorting.ApplySprite(sr, order, y, i);
+                string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guids[i]);
+                string parent = System.IO.Path.GetDirectoryName(path)?.Replace('\\', '/');
+                if (!string.Equals(parent, folder, System.StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var root = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (root == null) continue;
+                var v = root.GetComponent<CityBuildingVariant>();
+                if (v == null) continue; // 需已挂 CityBuildingVariant（Refresh Catalog 会自动补）
+                list.Add(v);
+            }
+            if (list.Count == 0) return null;
+            return list[rng.Next(list.Count)];
+#else
+            return null;
+#endif
+        }
+
+        static string FootprintFolderName(CityBuildingFootprint footprint)
+        {
+            switch (footprint)
+            {
+                case CityBuildingFootprint.B2x1: return "B2x1";
+                case CityBuildingFootprint.B1x2: return "B1x2";
+                case CityBuildingFootprint.B2x2: return "B2x2";
+                case CityBuildingFootprint.B3x1: return "B3x1";
+                case CityBuildingFootprint.B1x3: return "B1x3";
+                default: return "B1x1";
             }
         }
 
