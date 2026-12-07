@@ -3,6 +3,7 @@ using Game.Car;
 using Game.Player2D;
 using Game.Zombie;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Game.CityMap
 {
@@ -23,6 +24,10 @@ namespace Game.CityMap
         public Transform Player;
         public CityLotLayoutLibrary LayoutLibrary;
         public CityBuildingCatalog BuildingCatalog;
+        [Tooltip("场景根节点 PlayerStartPos；空则按名字自动找")]
+        public Transform PlayerStartPos;
+        [Tooltip("场景根节点 CarPos（车辆出生点）；空则按名字自动找。勿与玩家子物体 CarPos 混淆")]
+        public Transform CarStartPos;
 
         [Header("模式")]
         [Tooltip("StreamingRandom=开发随机流式；FixedWrapMap=固定地图环绕")]
@@ -98,14 +103,18 @@ namespace Game.CityMap
             ResolvePlayer();
             if (Player == null) return;
 
+            ResolveStartMarkers();
+            bool usedPlayerMarker = TryPlacePlayerAtStartMarker();
+
             if (EnableCityGeneration && IsFixedWrap)
             {
-                BootstrapFixedWrapMap();
+                BootstrapFixedWrapMap(placePlayerIfNoMarker: !usedPlayerMarker);
             }
             else if (EnableCityGeneration && IsStreaming)
             {
+                if (!usedPlayerMarker)
+                    PlacePlayerOnOpenRoad();
                 BootstrapAroundPlayer();
-                PlacePlayerOnOpenRoad();
             }
 
             // 子弹参数管理器（速度/伤害/受击特效）
@@ -119,13 +128,87 @@ namespace Game.CityMap
                 zombieMgr.WorldCamera = Camera.main;
             _lastPlayerPos = Player.position;
 
-            // 开局在玩家附近马路放一辆车
+            // 车辆：优先场景 CarPos；否则玩家附近
             if (Player != null)
             {
                 if (Player.GetComponent<Player2DVehicle>() == null)
                     Player.gameObject.AddComponent<Player2DVehicle>();
-                CarSpawner.SpawnNear(Player.position);
+                SpawnCarAtStart();
             }
+
+            // 出生点定好后再把相机瞬移过去，避免开局平滑飞入
+            SnapCameraToPlayer();
+        }
+
+        void SnapCameraToPlayer()
+        {
+            if (Player == null) return;
+            var cam = Camera.main;
+            if (cam == null) return;
+            var follow = cam.GetComponent<Camera2DFollow>();
+            if (follow != null)
+            {
+                follow.Target = Player;
+                follow.SnapToTarget();
+            }
+            else
+            {
+                cam.transform.position = new Vector3(Player.position.x, Player.position.y, -10f);
+            }
+        }
+
+        void ResolveStartMarkers()
+        {
+            if (PlayerStartPos == null)
+                PlayerStartPos = FindSceneRootNamed("PlayerStartPos");
+            if (CarStartPos == null)
+                CarStartPos = FindSceneRootNamed("CarPos");
+        }
+
+        /// <summary>只找场景根物体，避免命中玩家子节点 CarPos。</summary>
+        static Transform FindSceneRootNamed(string objectName)
+        {
+            var scene = SceneManager.GetActiveScene();
+            if (!scene.IsValid()) return null;
+            var roots = scene.GetRootGameObjects();
+            for (int i = 0; i < roots.Length; i++)
+            {
+                if (roots[i] != null && roots[i].name == objectName)
+                    return roots[i].transform;
+            }
+            return null;
+        }
+
+        bool TryPlacePlayerAtStartMarker()
+        {
+            if (Player == null || PlayerStartPos == null) return false;
+            ApplyTransformPose(Player, PlayerStartPos);
+            return true;
+        }
+
+        void SpawnCarAtStart()
+        {
+            if (CarStartPos != null)
+                CarSpawner.SpawnAt(CarStartPos.position);
+            else if (Player != null)
+                CarSpawner.SpawnNear(Player.position);
+        }
+
+        static void ApplyTransformPose(Transform target, Transform marker)
+        {
+            if (target == null || marker == null) return;
+            var p = marker.position;
+            p.z = 0f;
+            var rb = target.GetComponent<Rigidbody2D>();
+            if (rb != null)
+            {
+                rb.velocity = Vector2.zero;
+                rb.angularVelocity = 0f;
+                rb.position = p;
+            }
+            target.position = p;
+            // 2D 顶视：只同步 Z 旋转
+            target.rotation = Quaternion.Euler(0f, 0f, marker.eulerAngles.z);
         }
 
         /// <summary>把玩家放到当前格子东北侧马路中央，避免出生在建筑碰撞里。</summary>
@@ -245,7 +328,7 @@ namespace Game.CityMap
             _lastPlayerPos = pos;
         }
 
-        void BootstrapFixedWrapMap()
+        void BootstrapFixedWrapMap(bool placePlayerIfNoMarker)
         {
             if (FixedMapPrefab == null)
             {
@@ -258,8 +341,9 @@ namespace Game.CityMap
                     _roadsRoot = new GameObject("Roads").transform;
                     _roadsRoot.SetParent(transform, false);
                 }
+                if (placePlayerIfNoMarker)
+                    PlacePlayerOnOpenRoad();
                 BootstrapAroundPlayer();
-                PlacePlayerOnOpenRoad();
                 return;
             }
 
@@ -274,8 +358,8 @@ namespace Game.CityMap
             if (_wrapDriver == null) _wrapDriver = go.AddComponent<CityMapWrapDriver>();
             _wrapDriver.Configure(Player, _fixedMapRoot, info);
 
-            // 出生点：地图中心附近马路
-            if (info != null)
+            // 未指定 PlayerStartPos 时，落到地图中心附近马路
+            if (placePlayerIfNoMarker && info != null)
             {
                 var spawn = _fixedMapRoot.TransformPoint(new Vector3(
                     info.LocalOrigin.x + info.MapSize.x * 0.5f,
@@ -471,6 +555,8 @@ namespace Game.CityMap
                 filler.Seed = Hash(WorldSeed, gx, gy, 11);
                 filler.FillOnAwake = false;
                 filler.UseScaleRefPrefabs = UseScaleRefPrefabs;
+                // Building_1x3_2 仅正方形地图中心放一座，流式生成不复制
+                filler.ExcludeTypeIds = new[] { "Building_1x3_2" };
                 filler.Fill();
             }
 
@@ -526,6 +612,7 @@ namespace Game.CityMap
             filler.Catalog = BuildingCatalog;
             filler.FillOnAwake = false;
             filler.UseScaleRefPrefabs = UseScaleRefPrefabs;
+            filler.ExcludeTypeIds = new[] { "Building_1x3_2" };
             return go;
         }
 
@@ -569,7 +656,7 @@ namespace Game.CityMap
                     break;
 
                 case CityLotSize.Lot3x1:
-                    if (rng.NextDouble() < 0.45)
+                    if (rng.NextDouble() < 0.7)
                     {
                         AddSlot(root, "Slot_0", CityBuildingFootprint.B3x1, false,
                             CityMapMetrics.BuildingSize(CityBuildingFootprint.B3x1), Vector3.zero);
@@ -584,7 +671,7 @@ namespace Game.CityMap
                     break;
 
                 case CityLotSize.Lot1x3:
-                    if (rng.NextDouble() < 0.45)
+                    if (rng.NextDouble() < 0.7)
                     {
                         AddSlot(root, "Slot_0", CityBuildingFootprint.B1x3, false,
                             CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x3), Vector3.zero);
@@ -746,29 +833,26 @@ namespace Game.CityMap
 
         GameObject CreateRoad(string name, Vector2 size, Vector3 worldPos)
         {
-            GameObject go = null;
-            if (UseScaleRefPrefabs)
-            {
-                go = CityMapTiles.InstantiateVisual(
-                    CityMapTiles.GetRoad(size),
-                    _roadsRoot, worldPos, true,
-                    size, RoadColor,
-                    CityMapSorting.LayerRoad, CityMapSorting.OrderRoad,
-                    enableCollider: false);
-            }
-
+            var axis = CityRoadBuilder.AxisFromSize(size);
+            var rng = new System.Random(Hash(
+                WorldSeed,
+                Mathf.RoundToInt(worldPos.x * 10f),
+                Mathf.RoundToInt(worldPos.y * 10f),
+                19));
+            var go = CityRoadBuilder.Build(
+                _roadsRoot, name, worldPos, size, axis, rng,
+                solidColorFallback: UseScaleRefPrefabs, fallbackColor: RoadColor);
             if (go == null)
             {
                 go = CityMapSpriteUtil.CreateSpriteQuad(
                     _roadsRoot, name, size, RoadColor, worldPos,
                     CityMapSorting.LayerRoad, CityMapSorting.OrderRoad,
                     worldSpace: true, addCollider: false);
+                var marker = go.GetComponent<CityBlockMarker>();
+                if (marker == null) marker = go.AddComponent<CityBlockMarker>();
+                marker.Kind = CityBlockKind.Road;
             }
-
             go.name = name;
-            var marker = go.GetComponent<CityBlockMarker>();
-            if (marker == null) marker = go.AddComponent<CityBlockMarker>();
-            marker.Kind = CityBlockKind.Road;
             return go;
         }
 

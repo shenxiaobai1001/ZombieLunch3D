@@ -19,14 +19,21 @@ MonoBehaviour:
   - {fileID: 5710216011171905782, guid: ffe3164e3c969804cb69c8fc60cd18bd, type: 3}
   - {fileID: 2814058496842430967, guid: 023724a0c893faa408f0da74c0cbbea5, type: 3}
   Buildings2x1:
-  - {fileID: 3672165042871656714, guid: 144114a0bc0d84b46908d35f0233daaa, type: 3}
-  - {fileID: 1506410454860448102, guid: 032e6fc4cfa4ace4abfaaaa34c327d1c, type: 3}
-  - {fileID: 7322237435964688530, guid: 64e7138d4df4d7e498c738dc0d4b9fdc, type: 3}
-  - {fileID: 1253798288666861882, guid: baff060d9c9bdcc4d80786ee0089102e, type: 3}
+  - {fileID: 7174665466548217644, guid: 144114a0bc0d84b46908d35f0233daaa, type: 3}
+  - {fileID: 537566537391252672, guid: 032e6fc4cfa4ace4abfaaaa34c327d1c, type: 3}
+  - {fileID: 7884485763914839305, guid: 64e7138d4df4d7e498c738dc0d4b9fdc, type: 3}
+  - {fileID: 7151055422691747566, guid: baff060d9c9bdcc4d80786ee0089102e, type: 3}
   Buildings1x2:
-  - {fileID: 7531376975063437876, guid: f027742b01590ba4c9c10efa1c16a3fc, type: 3}
+  - {fileID: 7098267592838435555, guid: f027742b01590ba4c9c10efa1c16a3fc, type: 3}
+  - {fileID: 8657612686690300395, guid: 8f1d8adbabd1b354abaddfa70f1ecab5, type: 3}
+  - {fileID: 5875842219192818012, guid: 0e2e56e4225ff054da8a296aa2b53243, type: 3}
+  - {fileID: 9122294780243660918, guid: 846419cd4950d8644b2f5465cc7e67ba, type: 3}
   Buildings2x2:
-  - {fileID: 7400025768867792330, guid: 3abea9e03036c0f46b6a13a44b13a7e1, type: 3}
-  Buildings3x1: []
-  Buildings1x3: []
+  - {fileID: 8772914337166488468, guid: 3abea9e03036c0f46b6a13a44b13a7e1, type: 3}
+  - {fileID: 9079547480316802078, guid: 0e04215765a0e0d479b5387e3cc9e110, type: 3}
+  Buildings3x1:
+  - {fileID: 4052354596653635360, guid: 61ba4478a082c4744a6a5fb5d955c6ac, type: 3}
+  Buildings1x3:
+  - {fileID: 3929292222835600344, guid: 89f6c2c1c34cbcf4fb457ab34edcf1a6, type: 3}
+  - {fileID: 5897027623346513701, guid: e39e3623f802d1e4e9dea3cab3fec9d8, type: 3}
   OpenFacilities: []

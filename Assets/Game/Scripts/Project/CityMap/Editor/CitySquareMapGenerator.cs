@@ -38,10 +38,11 @@ namespace Game.CityMap.Editor
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             EditorGUILayout.LabelField("程序化正方形地图", EditorStyles.boldLabel);
             EditorGUILayout.HelpBox(
-                "默认只用这三目录预制体（不走 ScaleRefs）：\n" +
-                "• Lots/（Lot_1x1 / Lot1x1 / Lot1×1…）\n" +
-                "• Roads/（Road_H·V·X）\n" +
-                "• Buildings/B1x1…（生成时自动刷新 Catalog 并填进地块槽）\n\n" +
+                "默认美术来源：\n" +
+                "• Lots/（Lot1×1_1 等，含变体后缀）\n" +
+                "• 马路：代码拼 Assets/Model/Sprites/Build/road（centerLine / zebra / road1~3）\n" +
+                "• Buildings/B1x1…（生成时自动刷新 Catalog）\n\n" +
+                "地图正中固定唯一 Lot1x3 + Building_1x3_2；随机铺装含 Lot1x3/Lot3x1。\n\n" +
                 "勾选「纯色模式」才会用 ScaleRefs / 染色占位。\n\n" +
                 "生成后：存为预制体 → 赋给 CityLotManager (FixedWrap) → Play",
                 MessageType.Info);
@@ -54,7 +55,7 @@ namespace Game.CityMap.Editor
                 _seed = EditorGUILayout.IntField("固定种子", _seed);
 
             _solidColorMode = EditorGUILayout.Toggle(
-                new GUIContent("纯色模式", "勾选后才回退 ScaleRefs 并用下方颜色染色；默认关闭，原样用 Lots/Roads/Buildings"),
+                new GUIContent("纯色模式", "勾选后才回退 ScaleRefs / 纯色马路；默认关闭，用 Lots + Build/road 精灵"),
                 _solidColorMode);
 
             using (new EditorGUI.DisabledScope(!_solidColorMode))
@@ -102,6 +103,7 @@ namespace Game.CityMap.Editor
 
             CityMapTiles.AllowScaleRefFallback = _solidColorMode;
             CityMapTiles.InvalidateCache();
+            CityRoadBuilder.InvalidateCache();
             SetupCityMap2D.EnsureSortingLayers();
 
             ClearPreview();
@@ -229,6 +231,8 @@ namespace Game.CityMap.Editor
             readonly Dictionary<long, CityLotInstance> _cellToLot = new Dictionary<long, CityLotInstance>();
             readonly Dictionary<long, GameObject> _roads = new Dictionary<long, GameObject>();
             readonly List<CityLotSize> _sizeScratch = new List<CityLotSize>(6);
+            int _b3x1Budget;
+            int _b3x1Placed;
 
             static long CellKey(int x, int y) => ((long)x << 32) ^ (uint)y;
             static long RoadKey(int x, int y, int tag) => (((long)x << 32) ^ (uint)y) ^ ((long)tag << 56);
@@ -247,8 +251,19 @@ namespace Game.CityMap.Editor
                 _solidColor = solidColor;
             }
 
+            /// <summary>全图唯一，仅中心允许 ForceTypeId 放置。</summary>
+            const string CenterLandmarkTypeId = "Building_1x3_2";
+            const string RareB3x1TypeId = "Building_3x1_1";
+
             public void Build()
             {
+                // Building_3x1_1 全图只放 2~3 座
+                _b3x1Placed = 0;
+                _b3x1Budget = 2 + (_seed & 1); // 2 或 3
+
+                // 地图正中先放 Lot1x3 + Building_1x3_2（全图仅此一处）
+                PlaceCenterLot1x3();
+
                 for (int y = 0; y < _cells; y++)
                 for (int x = 0; x < _cells; x++)
                 {
@@ -264,6 +279,17 @@ namespace Game.CityMap.Editor
                     if (lot.GridX != x || lot.GridZ != y) continue;
                     EnsureRoads(lot);
                 }
+            }
+
+            void PlaceCenterLot1x3()
+            {
+                if (_cells < 3) return;
+                int w = 1, h = 3;
+                int gx = (_cells - w) / 2;
+                int gy = (_cells - h) / 2;
+                if (!CanPlace(gx, gy, w, h)) return;
+                var rng = new System.Random(Hash(_seed, gx, gy, 7));
+                SpawnLot(gx, gy, w, h, CityLotSize.Lot1x3, rng, forceBuildingTypeId: CenterLandmarkTypeId);
             }
 
             void TryPlace(int gx, int gy)
@@ -289,8 +315,9 @@ namespace Game.CityMap.Editor
                 _sizeScratch.Clear();
                 var scored = new List<(CityLotSize s, float score)>(6)
                 {
-                    (CityLotSize.Lot3x1, 0.55f * (0.25f + (float)rng.NextDouble())),
-                    (CityLotSize.Lot1x3, 0.55f * (0.25f + (float)rng.NextDouble())),
+                    // 提高 1x3 / 3x1 出现率，保证地图里能见到长条地块
+                    (CityLotSize.Lot3x1, 0.95f * (0.25f + (float)rng.NextDouble())),
+                    (CityLotSize.Lot1x3, 0.95f * (0.25f + (float)rng.NextDouble())),
                     (CityLotSize.Lot2x2, 0.85f * (0.25f + (float)rng.NextDouble())),
                     (CityLotSize.Lot2x1, 1.0f * (0.25f + (float)rng.NextDouble())),
                     (CityLotSize.Lot1x2, 1.0f * (0.25f + (float)rng.NextDouble())),
@@ -309,7 +336,8 @@ namespace Game.CityMap.Editor
                 return true;
             }
 
-            void SpawnLot(int gx, int gy, int w, int h, CityLotSize size, System.Random rng)
+            void SpawnLot(int gx, int gy, int w, int h, CityLotSize size, System.Random rng,
+                string forceBuildingTypeId = null)
             {
                 var center = CityMapMetrics.LotCenter(gx, gy, w, h);
                 var go = new GameObject($"Lot_{size}_{gx}_{gy}");
@@ -330,7 +358,7 @@ namespace Game.CityMap.Editor
                 }
                 else if (pad != null) pad.name = "LotPad";
 
-                AddSlots(go.transform, size, rng);
+                AddSlots(go.transform, size, rng, forceBuildingTypeId);
 
                 var filler = go.AddComponent<CityLotFiller>();
                 filler.Catalog = CityBuildingCatalog.Load();
@@ -338,6 +366,11 @@ namespace Game.CityMap.Editor
                 filler.FillOnAwake = false;
                 // 默认只用 Buildings 目录 Catalog；纯色模式才回退 ScaleRef 占位
                 filler.UseScaleRefPrefabs = _solidColor;
+                // 中心地标唯一；B3x1 达到预算后也排除
+                if (_b3x1Placed >= _b3x1Budget)
+                    filler.ExcludeTypeIds = new[] { CenterLandmarkTypeId, RareB3x1TypeId };
+                else
+                    filler.ExcludeTypeIds = new[] { CenterLandmarkTypeId };
                 filler.Fill();
 
                 var inst = go.AddComponent<CityLotInstance>();
@@ -352,9 +385,19 @@ namespace Game.CityMap.Editor
                     _cellToLot[CellKey(x, y)] = inst;
             }
 
-            void AddSlots(Transform root, CityLotSize size, System.Random rng)
+            void AddSlots(Transform root, CityLotSize size, System.Random rng,
+                string forceBuildingTypeId = null)
             {
                 float u = CityMapMetrics.UnitMeters;
+                // 中心地标：强制整座 B1x3 = Building_1x3_2
+                if (!string.IsNullOrEmpty(forceBuildingTypeId) && size == CityLotSize.Lot1x3)
+                {
+                    AddSlot(root, CityBuildingFootprint.B1x3,
+                        CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x3), Vector3.zero,
+                        forceBuildingTypeId);
+                    return;
+                }
+
                 switch (size)
                 {
                     case CityLotSize.Lot1x1:
@@ -381,8 +424,14 @@ namespace Game.CityMap.Editor
                             AddSlot(root, CityBuildingFootprint.B1x2, CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x2), Vector3.zero);
                         break;
                     case CityLotSize.Lot3x1:
-                        if (rng.NextDouble() < 0.45)
-                            AddSlot(root, CityBuildingFootprint.B3x1, CityMapMetrics.BuildingSize(CityBuildingFootprint.B3x1), Vector3.zero);
+                        // Building_3x1_1 全图限 2~3 座；超额后 Lot3x1 改三座 1x1
+                        if (_b3x1Placed < _b3x1Budget && rng.NextDouble() < 0.55)
+                        {
+                            AddSlot(root, CityBuildingFootprint.B3x1,
+                                CityMapMetrics.BuildingSize(CityBuildingFootprint.B3x1), Vector3.zero,
+                                RareB3x1TypeId);
+                            _b3x1Placed++;
+                        }
                         else
                         {
                             var b = CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x1);
@@ -392,7 +441,8 @@ namespace Game.CityMap.Editor
                         }
                         break;
                     case CityLotSize.Lot1x3:
-                        if (rng.NextDouble() < 0.45)
+                        // Building_1x3_2 仅中心；其余 Lot1x3 可用 Building_1x3_1（Exclude 拦住 _2）或三座 1x1
+                        if (rng.NextDouble() < 0.7)
                             AddSlot(root, CityBuildingFootprint.B1x3, CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x3), Vector3.zero);
                         else
                         {
@@ -445,7 +495,8 @@ namespace Game.CityMap.Editor
                 }
             }
 
-            void AddSlot(Transform root, CityBuildingFootprint fp, Vector2 size, Vector3 localPos)
+            void AddSlot(Transform root, CityBuildingFootprint fp, Vector2 size, Vector3 localPos,
+                string forceTypeId = null)
             {
                 var go = new GameObject("Slot");
                 go.transform.SetParent(root, false);
@@ -453,6 +504,7 @@ namespace Game.CityMap.Editor
                 var slot = go.AddComponent<CityBuildingSlot>();
                 slot.RequiredFootprint = fp;
                 slot.SlotSize = size;
+                slot.ForceTypeId = forceTypeId;
             }
 
             void EnsureRoads(CityLotInstance lot)
@@ -477,16 +529,10 @@ namespace Game.CityMap.Editor
             void PlaceRoad(long key, Vector2 size, Vector3 worldPos)
             {
                 if (_roads.ContainsKey(key)) return;
-                var go = CityMapTiles.InstantiateVisual(
-                    CityMapTiles.GetRoad(size), _roadsRoot, worldPos, true,
-                    size, _roadColor,
-                    CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, false);
-                if (go == null && _solidColor)
-                {
-                    go = CityMapSpriteUtil.CreateSpriteQuad(
-                        _roadsRoot, "Road", size, _roadColor, worldPos,
-                        CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, true, false);
-                }
+                var axis = CityRoadBuilder.AxisFromSize(size);
+                var go = CityRoadBuilder.Build(
+                    _roadsRoot, "Road", worldPos, size, axis, _rng,
+                    solidColorFallback: _solidColor, fallbackColor: _roadColor);
                 if (go != null) _roads[key] = go;
             }
 

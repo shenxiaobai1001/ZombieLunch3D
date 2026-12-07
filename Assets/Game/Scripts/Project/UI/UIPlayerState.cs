@@ -100,10 +100,19 @@ namespace Game.UI
                 Stats = Player2DStats.Instance ?? FindObjectOfType<Player2DStats>();
             if (Stats == null) return;
 
-            if (HpSlider != null) HpSlider.value = Stats.Hp01;
-            if (FoodSlider != null) FoodSlider.value = Stats.Food01;
-            if (BulletSlider != null) BulletSlider.value = Stats.Ammo01;
+            // Mini UI Slider 默认 min=1 max=100；Stats 给的是 0~1，需映射到滑条区间
+            SetSliderNormalized(HpSlider, Stats.Hp01);
+            SetSliderNormalized(FoodSlider, Stats.Food01);
+            SetSliderNormalized(BulletSlider, Stats.Ammo01);
             if (SunText != null) SunText.text = $"X{Stats.Sun}";
+        }
+
+        static void SetSliderNormalized(Slider slider, float t01)
+        {
+            if (slider == null) return;
+            t01 = Mathf.Clamp01(t01);
+            float v = Mathf.Lerp(slider.minValue, slider.maxValue, t01);
+            slider.SetValueWithoutNotify(v);
         }
 
         /// <summary>小太阳归位目标：SunState/icon 的屏幕坐标。</summary>

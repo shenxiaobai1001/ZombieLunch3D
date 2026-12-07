@@ -44,7 +44,9 @@ namespace Game.CityMap
             }
         }
 
-        public CityBuildingVariant Pick(CityBuildingFootprint footprint, bool openFacility, System.Random rng, string forceTypeId = null)
+        public CityBuildingVariant Pick(
+            CityBuildingFootprint footprint, bool openFacility, System.Random rng,
+            string forceTypeId = null, string[] excludeTypeIds = null)
         {
             var pool = GetPool(footprint, openFacility);
             if (pool == null || pool.Count == 0) return null;
@@ -53,36 +55,59 @@ namespace Game.CityMap
             {
                 for (int i = 0; i < pool.Count; i++)
                 {
-                    if (pool[i] != null && pool[i].TypeId == forceTypeId)
-                        return pool[i];
+                    var v = pool[i];
+                    if (v == null) continue;
+                    if (MatchesTypeId(v, forceTypeId)) return v;
                 }
             }
 
             float total = 0f;
             for (int i = 0; i < pool.Count; i++)
             {
-                if (pool[i] != null) total += Mathf.Max(0.01f, pool[i].Weight);
+                var v = pool[i];
+                if (v == null || IsExcluded(v, excludeTypeIds)) continue;
+                total += Mathf.Max(0.01f, v.Weight);
             }
-            if (total <= 0f) return pool[0];
+            if (total <= 0f) return null;
 
             float roll = (float)(rng.NextDouble() * total);
             float acc = 0f;
             for (int i = 0; i < pool.Count; i++)
             {
                 var v = pool[i];
-                if (v == null) continue;
+                if (v == null || IsExcluded(v, excludeTypeIds)) continue;
                 acc += Mathf.Max(0.01f, v.Weight);
                 if (roll <= acc) return v;
             }
-            return pool[pool.Count - 1];
+            return null;
+        }
+
+        static bool MatchesTypeId(CityBuildingVariant v, string typeId)
+        {
+            if (v == null || string.IsNullOrEmpty(typeId)) return false;
+            if (v.TypeId == typeId) return true;
+            return v.gameObject != null && v.gameObject.name == typeId;
+        }
+
+        static bool IsExcluded(CityBuildingVariant v, string[] excludeTypeIds)
+        {
+            if (v == null || excludeTypeIds == null || excludeTypeIds.Length == 0) return false;
+            for (int i = 0; i < excludeTypeIds.Length; i++)
+            {
+                var id = excludeTypeIds[i];
+                if (string.IsNullOrEmpty(id)) continue;
+                if (MatchesTypeId(v, id)) return true;
+            }
+            return false;
         }
 
         /// <summary>指定尺寸池为空时，按相近 footprint 再抽一次（例如 B3x1 → B2x1 → B1x1）。</summary>
         public CityBuildingVariant PickFallbackFootprint(
-            CityBuildingFootprint footprint, bool openFacility, System.Random rng)
+            CityBuildingFootprint footprint, bool openFacility, System.Random rng,
+            string[] excludeTypeIds = null)
         {
             if (openFacility)
-                return Pick(CityBuildingFootprint.B1x1, true, rng);
+                return Pick(CityBuildingFootprint.B1x1, true, rng, null, excludeTypeIds);
 
             CityBuildingFootprint[] order;
             switch (footprint)
@@ -107,7 +132,7 @@ namespace Game.CityMap
 
             for (int i = 0; i < order.Length; i++)
             {
-                var v = Pick(order[i], false, rng);
+                var v = Pick(order[i], false, rng, null, excludeTypeIds);
                 if (v != null) return v;
             }
             return null;

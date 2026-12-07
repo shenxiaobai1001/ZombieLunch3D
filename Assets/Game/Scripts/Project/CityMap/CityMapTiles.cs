@@ -264,10 +264,17 @@ namespace Game.CityMap
         static bool LotFileMatchesSize(string fileName, string wantSizeKey)
         {
             string n = NormalizeLotSizeKey(fileName);
-            // Lot1x1 / lot_1x1 → 以 lot + size 结尾或等于
-            if (n == "lot" + wantSizeKey) return true;
-            if (n.EndsWith(wantSizeKey) && n.StartsWith("lot")) return true;
-            return false;
+            // Lot1x1 / Lot1×1_1 / lot_1x1_2 → lot + size，后面可跟变体数字
+            string want = "lot" + wantSizeKey;
+            if (n == want) return true;
+            if (!n.StartsWith(want)) return false;
+            string rest = n.Substring(want.Length);
+            if (rest.Length == 0) return true;
+            for (int i = 0; i < rest.Length; i++)
+            {
+                if (!char.IsDigit(rest[i])) return false;
+            }
+            return true;
         }
 
         static GameObject Load(string relativeUnderCityMap)

@@ -15,6 +15,8 @@ namespace Game.CityMap
         public bool ClearExistingFilled = true;
         [Tooltip("Catalog 无对应预制体时，才回退用纯色 ScaleRef/色块占位")]
         public bool UseScaleRefPrefabs = true;
+        [Tooltip("随机抽取时排除的 TypeId（ForceTypeId 仍可强制放置）")]
+        public string[] ExcludeTypeIds;
 
         readonly List<GameObject> _spawned = new List<GameObject>();
         static CityBuildingVariant _fallback3x1;
@@ -42,16 +44,16 @@ namespace Game.CityMap
                 if (slot == null) continue;
 
                 var variant = Catalog != null
-                    ? Catalog.Pick(slot.RequiredFootprint, slot.IsOpenFacility, rng, slot.ForceTypeId)
+                    ? Catalog.Pick(slot.RequiredFootprint, slot.IsOpenFacility, rng, slot.ForceTypeId, ExcludeTypeIds)
                     : null;
 
                 // 该尺寸 Catalog 为空时，尝试同族其它尺寸，再扫 Buildings 文件夹
                 if (!IsUsableBuildingPrefab(variant))
                     variant = Catalog != null
-                        ? Catalog.PickFallbackFootprint(slot.RequiredFootprint, slot.IsOpenFacility, rng)
+                        ? Catalog.PickFallbackFootprint(slot.RequiredFootprint, slot.IsOpenFacility, rng, ExcludeTypeIds)
                         : null;
                 if (!IsUsableBuildingPrefab(variant))
-                    variant = TryLoadBuildingFromFolder(slot.RequiredFootprint, slot.IsOpenFacility, rng);
+                    variant = TryLoadBuildingFromFolder(slot.RequiredFootprint, slot.IsOpenFacility, rng, ExcludeTypeIds);
 
                 if (!IsUsableBuildingPrefab(variant) && UseScaleRefPrefabs)
                     variant = FallbackVariant(slot.RequiredFootprint, slot.IsOpenFacility);
@@ -172,7 +174,8 @@ namespace Game.CityMap
 
         /// <summary>编辑器下直接从 Buildings/B* 或 Facilities 抽一个预制体。</summary>
         static CityBuildingVariant TryLoadBuildingFromFolder(
-            CityBuildingFootprint footprint, bool facility, System.Random rng)
+            CityBuildingFootprint footprint, bool facility, System.Random rng,
+            string[] excludeTypeIds = null)
         {
 #if UNITY_EDITOR
             string folder = facility
@@ -194,6 +197,7 @@ namespace Game.CityMap
                 if (root == null) continue;
                 var v = root.GetComponent<CityBuildingVariant>();
                 if (v == null) continue; // 需已挂 CityBuildingVariant（Refresh Catalog 会自动补）
+                if (IsExcludedType(v, excludeTypeIds)) continue;
                 list.Add(v);
             }
             if (list.Count == 0) return null;
@@ -201,6 +205,19 @@ namespace Game.CityMap
 #else
             return null;
 #endif
+        }
+
+        static bool IsExcludedType(CityBuildingVariant v, string[] excludeTypeIds)
+        {
+            if (v == null || excludeTypeIds == null || excludeTypeIds.Length == 0) return false;
+            for (int i = 0; i < excludeTypeIds.Length; i++)
+            {
+                var id = excludeTypeIds[i];
+                if (string.IsNullOrEmpty(id)) continue;
+                if (v.TypeId == id) return true;
+                if (v.gameObject != null && v.gameObject.name == id) return true;
+            }
+            return false;
         }
 
         static string FootprintFolderName(CityBuildingFootprint footprint)
