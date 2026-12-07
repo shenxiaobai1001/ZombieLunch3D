@@ -138,6 +138,13 @@ namespace Game.Plant
         {
             if (_dead) return;
             Vector2 cur = transform.position;
+            if (BossBallProjectile.TryHitByBulletSweep(_prevPos, cur, HitRadius))
+            {
+                if (PlantManager.Instance != null)
+                    PlantManager.Instance.PlayPeaHitSfx(_ice);
+                Despawn();
+                return;
+            }
             if (ZombieManager.Instance != null)
             {
                 if (ZombieManager.Instance.TryHitBulletSweep(_prevPos, cur, HitRadius, Damage, Direction, _ice))

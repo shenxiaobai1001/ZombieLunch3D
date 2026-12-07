@@ -21,6 +21,11 @@ namespace Game.CityMap
 
         public static CityBuildingCatalog Load()
         {
+#if UNITY_EDITOR
+            var fromAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<CityBuildingCatalog>(
+                "Assets/Game/Resources/CityBuildingCatalog.asset");
+            if (fromAsset != null) return fromAsset;
+#endif
             return Resources.Load<CityBuildingCatalog>(DefaultResourcesPath);
         }
 
@@ -70,6 +75,42 @@ namespace Game.CityMap
                 if (roll <= acc) return v;
             }
             return pool[pool.Count - 1];
+        }
+
+        /// <summary>指定尺寸池为空时，按相近 footprint 再抽一次（例如 B3x1 → B2x1 → B1x1）。</summary>
+        public CityBuildingVariant PickFallbackFootprint(
+            CityBuildingFootprint footprint, bool openFacility, System.Random rng)
+        {
+            if (openFacility)
+                return Pick(CityBuildingFootprint.B1x1, true, rng);
+
+            CityBuildingFootprint[] order;
+            switch (footprint)
+            {
+                case CityBuildingFootprint.B3x1:
+                    order = new[] { CityBuildingFootprint.B2x1, CityBuildingFootprint.B1x1 };
+                    break;
+                case CityBuildingFootprint.B1x3:
+                    order = new[] { CityBuildingFootprint.B1x2, CityBuildingFootprint.B1x1 };
+                    break;
+                case CityBuildingFootprint.B2x2:
+                    order = new[] { CityBuildingFootprint.B2x1, CityBuildingFootprint.B1x2, CityBuildingFootprint.B1x1 };
+                    break;
+                case CityBuildingFootprint.B2x1:
+                case CityBuildingFootprint.B1x2:
+                    order = new[] { CityBuildingFootprint.B1x1 };
+                    break;
+                default:
+                    order = new[] { CityBuildingFootprint.B2x1, CityBuildingFootprint.B1x2, CityBuildingFootprint.B2x2 };
+                    break;
+            }
+
+            for (int i = 0; i < order.Length; i++)
+            {
+                var v = Pick(order[i], false, rng);
+                if (v != null) return v;
+            }
+            return null;
         }
     }
 }

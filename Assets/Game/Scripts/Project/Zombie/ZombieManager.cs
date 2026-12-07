@@ -848,7 +848,7 @@ namespace Game.Zombie
             return hits;
         }
 
-        /// <summary>辣椒：横竖十字条带内普通僵尸受伤（排除 Boss）。</summary>
+        /// <summary>辣椒：横竖十字条带内普通僵尸受伤（排除 Boss）。命中含僵尸半径。</summary>
         public int ApplyDamageToNormalInCross(Vector2 center, float halfWidth, float halfLength, float damage)
         {
             if (_slots == null || damage <= 0f) return 0;
@@ -861,8 +861,9 @@ namespace Game.Zombie
                 ref var s = ref _slots[idx];
                 if (!s.Active || s.Type == ZombieType.Boss) continue;
                 Vector2 d = s.Pos - center;
-                bool onH = Mathf.Abs(d.y) <= hw && Mathf.Abs(d.x) <= hl;
-                bool onV = Mathf.Abs(d.x) <= hw && Mathf.Abs(d.y) <= hl;
+                float body = Mathf.Max(0.2f, s.Radius);
+                bool onH = Mathf.Abs(d.y) <= hw + body && Mathf.Abs(d.x) <= hl + body;
+                bool onV = Mathf.Abs(d.x) <= hw + body && Mathf.Abs(d.y) <= hl + body;
                 if (!onH && !onV) continue;
                 ApplyDamage(idx, damage, ZombieHitPart.Default, s.Pos, d);
                 hits++;
@@ -870,7 +871,7 @@ namespace Game.Zombie
             return hits;
         }
 
-        /// <summary>辣椒爆炸：十字条带内非 Boss 受伤；致死则渐黑消散。</summary>
+        /// <summary>辣椒爆炸：十字条带内非 Boss 受伤；致死则渐黑消散。命中判定含僵尸半径，避免擦边漏杀。</summary>
         public int ApplyExplosionToNormalInCross(Vector2 center, float halfWidth, float halfLength, float damage)
         {
             if (_slots == null || damage <= 0f) return 0;
@@ -883,8 +884,10 @@ namespace Game.Zombie
                 ref var s = ref _slots[idx];
                 if (!s.Active || s.Exploding || s.Type == ZombieType.Boss) continue;
                 Vector2 d = s.Pos - center;
-                bool onH = Mathf.Abs(d.y) <= hw && Mathf.Abs(d.x) <= hl;
-                bool onV = Mathf.Abs(d.x) <= hw && Mathf.Abs(d.y) <= hl;
+                float body = Mathf.Max(0.2f, s.Radius);
+                // 条带外扩僵尸半径：中心略偏出十字也会吃到伤害
+                bool onH = Mathf.Abs(d.y) <= hw + body && Mathf.Abs(d.x) <= hl + body;
+                bool onV = Mathf.Abs(d.x) <= hw + body && Mathf.Abs(d.y) <= hl + body;
                 if (!onH && !onV) continue;
 
                 var stats = GetStats(s.Type);
@@ -1095,6 +1098,9 @@ namespace Game.Zombie
             return a + ab * t;
         }
 
+        /// <summary>任意来源击杀僵尸时触发（玩家子弹/近战/植物爆炸等）。</summary>
+        public static event System.Action ZombieKilled;
+
         public void Kill(int index)
         {
             if (index < 0 || index >= _slots.Length) return;
@@ -1116,6 +1122,7 @@ namespace Game.Zombie
             _active.Remove(index);
             _free.Push(index);
             InvalidateHash();
+            NotifyZombieKilled();
         }
 
         void BeginExplosionDeath(int index)
@@ -1132,6 +1139,13 @@ namespace Game.Zombie
             s.State = ZombieState.Dead;
             if (s.Agent != null)
                 s.Agent.BeginExplosionDeath();
+            NotifyZombieKilled();
+        }
+
+        static void NotifyZombieKilled()
+        {
+            try { ZombieKilled?.Invoke(); }
+            catch (System.Exception e) { Debug.LogException(e); }
         }
 
         void FinishExplosionDeath(int index)

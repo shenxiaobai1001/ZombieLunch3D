@@ -13,7 +13,7 @@ namespace Game.CityMap
 
         static GameObject _lot1x1, _lot2x1, _lot1x2, _lot2x2, _lot3x1, _lot1x3;
         static GameObject _b1x1, _b2x1, _b1x2, _b2x2, _b3x1, _b1x3;
-        static GameObject _roadH, _roadV, _roadX, _corridor;
+        static GameObject _roadH, _roadV, _roadX;
         static bool _loaded;
 
         public static void EnsureLoaded()
@@ -38,7 +38,6 @@ namespace Game.CityMap
             _roadH = Load("Roads/Ref_Road_H_AlongLot1x1");
             _roadV = Load("Roads/Ref_Road_V_AlongLot1x1");
             _roadX = Load("Roads/Ref_Road_Intersection_12x12");
-            _corridor = Load("Roads/Ref_Corridor_Strip");
         }
 
         public static GameObject GetLotPad(CityLotSize size)
@@ -80,12 +79,6 @@ namespace Game.CityMap
             if (wide) return _roadH != null ? _roadH : _roadV;
             if (tall) return _roadV != null ? _roadV : _roadH;
             return _roadX != null ? _roadX : _roadH;
-        }
-
-        public static GameObject GetCorridor()
-        {
-            EnsureLoaded();
-            return _corridor;
         }
 
         /// <summary>

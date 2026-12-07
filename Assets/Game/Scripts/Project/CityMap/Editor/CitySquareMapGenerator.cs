@@ -18,9 +18,9 @@ namespace Game.CityMap.Editor
         float _mapSize = 1000f;
         int _seed;
         bool _randomSeed = true;
+        bool _solidColorMode;
         Color _lotColor = new Color(0.75f, 0.72f, 0.65f);
         Color _roadColor = new Color(0.22f, 0.22f, 0.24f);
-        Color _corridorColor = new Color(0.95f, 0.85f, 0.35f);
         string _prefabName = "CityMap_Fixed";
         Vector2 _scroll;
 
@@ -38,14 +38,12 @@ namespace Game.CityMap.Editor
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             EditorGUILayout.LabelField("程序化正方形地图", EditorStyles.boldLabel);
             EditorGUILayout.HelpBox(
-                "素材目录（直接替换预制体即可换皮）：\n" +
-                "• Lots/Lot_1x1…Lot_1x3\n" +
-                "• Roads/Road_H·Road_V·Road_X，以及名字含 Corridor 的走廊（随机挑一种）\n" +
-                "• Buildings/B1x1… → 先 Refresh Catalog From Building Folders\n\n" +
-                "生成后怎么用：\n" +
-                "1) 「存为预制体」→ GeneratedMaps/\n" +
-                "2) 点「赋给 CityLotManager」或手动：PlayMode=FixedWrapMap，拖入 FixedMapPrefab\n" +
-                "3) 进 Play，地图会实例化并按边界环绕",
+                "默认只用这三目录预制体（不走 ScaleRefs）：\n" +
+                "• Lots/（Lot_1x1 / Lot1x1 / Lot1×1…）\n" +
+                "• Roads/（Road_H·V·X）\n" +
+                "• Buildings/B1x1…（生成时自动刷新 Catalog 并填进地块槽）\n\n" +
+                "勾选「纯色模式」才会用 ScaleRefs / 染色占位。\n\n" +
+                "生成后：存为预制体 → 赋给 CityLotManager (FixedWrap) → Play",
                 MessageType.Info);
 
             _mapSize = EditorGUILayout.FloatField("地图边长 (米)", _mapSize);
@@ -55,9 +53,16 @@ namespace Game.CityMap.Editor
             using (new EditorGUI.DisabledScope(_randomSeed))
                 _seed = EditorGUILayout.IntField("固定种子", _seed);
 
-            _lotColor = EditorGUILayout.ColorField("地块色", _lotColor);
-            _roadColor = EditorGUILayout.ColorField("马路色", _roadColor);
-            _corridorColor = EditorGUILayout.ColorField("走廊色", _corridorColor);
+            _solidColorMode = EditorGUILayout.Toggle(
+                new GUIContent("纯色模式", "勾选后才回退 ScaleRefs 并用下方颜色染色；默认关闭，原样用 Lots/Roads/Buildings"),
+                _solidColorMode);
+
+            using (new EditorGUI.DisabledScope(!_solidColorMode))
+            {
+                _lotColor = EditorGUILayout.ColorField("地块色", _lotColor);
+                _roadColor = EditorGUILayout.ColorField("马路色", _roadColor);
+            }
+
             _prefabName = EditorGUILayout.TextField("预制体名", _prefabName);
 
             int cells = Mathf.Max(2, Mathf.FloorToInt(_mapSize / CityMapMetrics.CellPitch));
@@ -65,19 +70,18 @@ namespace Game.CityMap.Editor
             EditorGUILayout.LabelField($"格子: {cells}×{cells}  实际边长: {actual:0.#}  (pitch={CityMapMetrics.CellPitch})");
 
             EditorGUILayout.Space(8);
-            if (GUILayout.Button("1. 确保纯色图块预制体", GUILayout.Height(28)))
+            if (_solidColorMode)
             {
-                CityMapPrefabBuilder.GenerateColorTilePrefabs();
+                if (GUILayout.Button("确保纯色图块 / ScaleRefs", GUILayout.Height(28)))
+                    CityMapPrefabBuilder.GenerateColorTilePrefabs();
             }
 
-            if (GUILayout.Button("2. 在当前场景生成地图", GUILayout.Height(36)))
-            {
+            if (GUILayout.Button("在当前场景生成地图", GUILayout.Height(36)))
                 GenerateInScene();
-            }
 
             using (new EditorGUI.DisabledScope(_previewRoot == null))
             {
-                if (GUILayout.Button("3. 存为预制体", GUILayout.Height(28)))
+                if (GUILayout.Button("存为预制体", GUILayout.Height(28)))
                     SavePrefab();
                 if (GUILayout.Button("清除场景中的预览地图", GUILayout.Height(24)))
                     ClearPreview();
@@ -92,7 +96,11 @@ namespace Game.CityMap.Editor
 
         void GenerateInScene()
         {
-            // 不再每次重写 Lots/Roads 纯色预制体，方便你直接替换美术后生成
+            // 生成前自动扫 Buildings/B* 写入 Catalog，保证能用上美术建筑
+            if (!_solidColorMode)
+                CityMapPrefabBuilder.RefreshCatalogFromBuildingFoldersSilent(allowSolidFallback: false);
+
+            CityMapTiles.AllowScaleRefFallback = _solidColorMode;
             CityMapTiles.InvalidateCache();
             SetupCityMap2D.EnsureSortingLayers();
 
@@ -112,7 +120,9 @@ namespace Game.CityMap.Editor
             info.Seed = seed;
             info.CellsX = cells;
             info.CellsY = cells;
-            info.SourceNote = "CitySquareMapGenerator";
+            info.SourceNote = _solidColorMode
+                ? "CitySquareMapGenerator/SolidColor"
+                : "CitySquareMapGenerator/ArtPrefabs";
 
             var wrap = root.AddComponent<CityMapWrapDriver>();
             wrap.MapRoot = root.transform;
@@ -126,13 +136,13 @@ namespace Game.CityMap.Editor
 
             var builder = new SquareMapBuilder(
                 lotsRoot, roadsRoot, seed, cells,
-                _lotColor, _roadColor, _corridorColor);
+                _lotColor, _roadColor, _solidColorMode);
             builder.Build();
 
             _previewRoot = root;
             Selection.activeGameObject = root;
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
-            Debug.Log($"[CityMap] 正方形地图已生成 seed={seed} cells={cells} size={actual}");
+            Debug.Log($"[CityMap] 正方形地图已生成 seed={seed} cells={cells} size={actual} solid={_solidColorMode}");
         }
 
         void SavePrefab()
@@ -213,7 +223,8 @@ namespace Game.CityMap.Editor
             readonly Transform _roadsRoot;
             readonly System.Random _rng;
             readonly int _cells;
-            readonly Color _lotColor, _roadColor, _corridorColor;
+            readonly Color _lotColor, _roadColor;
+            readonly bool _solidColor;
             readonly int _seed;
             readonly Dictionary<long, CityLotInstance> _cellToLot = new Dictionary<long, CityLotInstance>();
             readonly Dictionary<long, GameObject> _roads = new Dictionary<long, GameObject>();
@@ -224,7 +235,7 @@ namespace Game.CityMap.Editor
 
             public SquareMapBuilder(
                 Transform lotsRoot, Transform roadsRoot, int seed, int cells,
-                Color lot, Color road, Color corridor)
+                Color lot, Color road, bool solidColor)
             {
                 _lotsRoot = lotsRoot;
                 _roadsRoot = roadsRoot;
@@ -233,7 +244,7 @@ namespace Game.CityMap.Editor
                 _cells = cells;
                 _lotColor = lot;
                 _roadColor = road;
-                _corridorColor = corridor;
+                _solidColor = solidColor;
             }
 
             public void Build()
@@ -311,13 +322,13 @@ namespace Game.CityMap.Editor
                     padSize, _lotColor,
                     CityMapSorting.LayerGround, CityMapSorting.OrderLotPad,
                     enableCollider: false);
-                if (pad == null)
+                if (pad == null && _solidColor)
                 {
                     pad = CityMapSpriteUtil.CreateSpriteQuad(
                         go.transform, "LotPad", padSize, _lotColor, Vector3.zero,
                         CityMapSorting.LayerGround, CityMapSorting.OrderLotPad, false, false);
                 }
-                else pad.name = "LotPad";
+                else if (pad != null) pad.name = "LotPad";
 
                 AddSlots(go.transform, size, rng);
 
@@ -325,8 +336,8 @@ namespace Game.CityMap.Editor
                 filler.Catalog = CityBuildingCatalog.Load();
                 filler.Seed = Hash(_seed, gx, gy, 11);
                 filler.FillOnAwake = false;
-                // Catalog 有真实建筑时用预制体；没有才回退纯色
-                filler.UseScaleRefPrefabs = true;
+                // 默认只用 Buildings 目录 Catalog；纯色模式才回退 ScaleRef 占位
+                filler.UseScaleRefPrefabs = _solidColor;
                 filler.Fill();
 
                 var inst = go.AddComponent<CityLotInstance>();
@@ -344,7 +355,6 @@ namespace Game.CityMap.Editor
             void AddSlots(Transform root, CityLotSize size, System.Random rng)
             {
                 float u = CityMapMetrics.UnitMeters;
-                float c = CityMapMetrics.CorridorWidth;
                 switch (size)
                 {
                     case CityLotSize.Lot1x1:
@@ -356,7 +366,6 @@ namespace Game.CityMap.Editor
                             var b = CityMapMetrics.TwinBuildingSizeOn2x1();
                             AddSlot(root, CityBuildingFootprint.B1x1, b, new Vector3(-u * 0.5f, 0f, 0f));
                             AddSlot(root, CityBuildingFootprint.B1x1, b, new Vector3(u * 0.5f, 0f, 0f));
-                            AddCorridor(root, new Vector2(c, u - c), Vector3.zero);
                         }
                         else
                             AddSlot(root, CityBuildingFootprint.B2x1, CityMapMetrics.BuildingSize(CityBuildingFootprint.B2x1), Vector3.zero);
@@ -367,7 +376,6 @@ namespace Game.CityMap.Editor
                             var b = CityMapMetrics.TwinBuildingSizeOn1x2();
                             AddSlot(root, CityBuildingFootprint.B1x1, b, new Vector3(0f, -u * 0.5f, 0f));
                             AddSlot(root, CityBuildingFootprint.B1x1, b, new Vector3(0f, u * 0.5f, 0f));
-                            AddCorridor(root, new Vector2(u - c, c), Vector3.zero);
                         }
                         else
                             AddSlot(root, CityBuildingFootprint.B1x2, CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x2), Vector3.zero);
@@ -381,8 +389,6 @@ namespace Game.CityMap.Editor
                             AddSlot(root, CityBuildingFootprint.B1x1, b, new Vector3(-u, 0f, 0f));
                             AddSlot(root, CityBuildingFootprint.B1x1, b, Vector3.zero);
                             AddSlot(root, CityBuildingFootprint.B1x1, b, new Vector3(u, 0f, 0f));
-                            AddCorridor(root, new Vector2(c, u - c), new Vector3(-u * 0.5f, 0f, 0f));
-                            AddCorridor(root, new Vector2(c, u - c), new Vector3(u * 0.5f, 0f, 0f));
                         }
                         break;
                     case CityLotSize.Lot1x3:
@@ -394,11 +400,46 @@ namespace Game.CityMap.Editor
                             AddSlot(root, CityBuildingFootprint.B1x1, b, new Vector3(0f, -u, 0f));
                             AddSlot(root, CityBuildingFootprint.B1x1, b, Vector3.zero);
                             AddSlot(root, CityBuildingFootprint.B1x1, b, new Vector3(0f, u, 0f));
-                            AddCorridor(root, new Vector2(u - c, c), new Vector3(0f, -u * 0.5f, 0f));
-                            AddCorridor(root, new Vector2(u - c, c), new Vector3(0f, u * 0.5f, 0f));
                         }
                         break;
+                    case CityLotSize.Lot2x2:
+                        Add2x2Slots(root, rng);
+                        break;
                     default:
+                        AddSlot(root, CityBuildingFootprint.B2x2, CityMapMetrics.BuildingSize(CityBuildingFootprint.B2x2), Vector3.zero);
+                        break;
+                }
+            }
+
+            void Add2x2Slots(Transform root, System.Random rng)
+            {
+                float u = CityMapMetrics.UnitMeters;
+                float gap = CityMapMetrics.CorridorWidth;
+                int mode = rng.Next(0, 4);
+                Vector3[] centers =
+                {
+                    new Vector3(-u * 0.5f, -u * 0.5f, 0f),
+                    new Vector3(u * 0.5f, -u * 0.5f, 0f),
+                    new Vector3(-u * 0.5f, u * 0.5f, 0f),
+                    new Vector3(u * 0.5f, u * 0.5f, 0f),
+                };
+                var cell = new Vector2(u - gap, u - gap);
+
+                switch (mode)
+                {
+                    case 0: // 四座 1x1
+                        for (int i = 0; i < 4; i++)
+                            AddSlot(root, CityBuildingFootprint.B1x1, cell, centers[i]);
+                        break;
+                    case 1: // 两座 2x1
+                        AddSlot(root, CityBuildingFootprint.B2x1, CityMapMetrics.BuildingSize(CityBuildingFootprint.B2x1), new Vector3(0f, -u * 0.5f, 0f));
+                        AddSlot(root, CityBuildingFootprint.B2x1, CityMapMetrics.BuildingSize(CityBuildingFootprint.B2x1), new Vector3(0f, u * 0.5f, 0f));
+                        break;
+                    case 2: // 两座 1x2
+                        AddSlot(root, CityBuildingFootprint.B1x2, CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x2), new Vector3(-u * 0.5f, 0f, 0f));
+                        AddSlot(root, CityBuildingFootprint.B1x2, CityMapMetrics.BuildingSize(CityBuildingFootprint.B1x2), new Vector3(u * 0.5f, 0f, 0f));
+                        break;
+                    default: // 一座 2x2
                         AddSlot(root, CityBuildingFootprint.B2x2, CityMapMetrics.BuildingSize(CityBuildingFootprint.B2x2), Vector3.zero);
                         break;
                 }
@@ -412,21 +453,6 @@ namespace Game.CityMap.Editor
                 var slot = go.AddComponent<CityBuildingSlot>();
                 slot.RequiredFootprint = fp;
                 slot.SlotSize = size;
-            }
-
-            void AddCorridor(Transform root, Vector2 size, Vector3 localPos)
-            {
-                // 名字含 Corridor 的预制体随机一种（可放多个 Corridor_A / CorridorWood…）
-                var go = CityMapTiles.InstantiateVisual(
-                    CityMapTiles.GetCorridor(_rng), root, localPos, false,
-                    size, _corridorColor,
-                    CityMapSorting.LayerCorridor, CityMapSorting.OrderCorridor, false);
-                if (go == null)
-                {
-                    CityMapSpriteUtil.CreateSpriteQuad(
-                        root, "Corridor", size, _corridorColor, localPos,
-                        CityMapSorting.LayerCorridor, CityMapSorting.OrderCorridor, false, false);
-                }
             }
 
             void EnsureRoads(CityLotInstance lot)
@@ -455,13 +481,13 @@ namespace Game.CityMap.Editor
                     CityMapTiles.GetRoad(size), _roadsRoot, worldPos, true,
                     size, _roadColor,
                     CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, false);
-                if (go == null)
+                if (go == null && _solidColor)
                 {
                     go = CityMapSpriteUtil.CreateSpriteQuad(
                         _roadsRoot, "Road", size, _roadColor, worldPos,
                         CityMapSorting.LayerRoad, CityMapSorting.OrderRoad, true, false);
                 }
-                _roads[key] = go;
+                if (go != null) _roads[key] = go;
             }
 
             static int Hash(int a, int b, int c, int d)

@@ -115,6 +115,7 @@ namespace Game.Player2D
                 if (go != null) go.AddComponent<UISight>();
             }
             UICard.Ensure();
+            UIHit.Ensure();
         }
 
         void DisableRedundantRootParts()

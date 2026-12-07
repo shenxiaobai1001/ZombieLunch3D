@@ -6,11 +6,10 @@ City Map 2D
 目录（直接替换预制体即可换皮）
 --------------------------------
 Lots/
-  Lot_1x1.prefab … Lot_1x3.prefab     ← 地块垫，生成器会直接实例化
+  Lot_1x1.prefab … Lot_1x3.prefab     ← 标准名；也可 Lot1x1 / Lot1×1
+                                        同尺寸有美术底图时优先用美术，不再染色
 Roads/
   Road_H.prefab / Road_V.prefab / Road_X.prefab
-  Corridor.prefab                     ← 走廊；也可再放 Corridor_A、CorridorWood…
-                                        凡文件名含 “Corridor” 的都会进随机池
 Buildings/
   B1x1/ B2x1/ B1x2/ B2x2/ B3x1/ B1x3/ ← 建筑美术放这里
 Facilities/                           ← 开放设施
@@ -19,10 +18,11 @@ ScaleRefs/                            ← 尺寸对照，可忽略
 
 生成地图
 --------
-1. （可选）替换 Lots / Roads 预制体内容
+1. 把美术放进 Lots / Roads / Buildings（默认就用这些，不用 ScaleRefs）
 2. 建筑：放进 Buildings/B* 后执行
      Game → City Map → Refresh Catalog From Building Folders
 3. Game → City Map → Square Map Generator
+   - 默认美术模式；只有勾选「纯色模式」才用 ScaleRefs/染色
    - 设边长 →「在当前场景生成地图」
    -「存为预制体」→ 写入 GeneratedMaps/
 

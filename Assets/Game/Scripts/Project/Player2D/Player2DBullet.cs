@@ -81,7 +81,12 @@ namespace Game.Player2D
             if (_dead) return;
 
             Vector2 cur = transform.position;
-            // 逻辑扫掠：prev→cur 线段附近找僵尸，避免高速漏检
+            // 先打 Boss 冰/火球，再打僵尸（扫掠防高速漏检）
+            if (BossBallProjectile.TryHitByBulletSweep(_prevPos, cur, HitRadius))
+            {
+                Despawn();
+                return;
+            }
             if (ZombieManager.Instance != null)
             {
                 if (ZombieManager.Instance.TryHitBulletSweep(_prevPos, cur, HitRadius, Damage, Direction))
@@ -107,6 +112,16 @@ namespace Game.Player2D
         {
             if (_dead || other == null) return;
             if (other.CompareTag("Player")) return;
+
+            var ball = other.GetComponent<BossBallProjectile>();
+            if (ball == null)
+                ball = other.GetComponentInParent<BossBallProjectile>();
+            if (ball != null)
+            {
+                ball.DestroyByBullet();
+                Despawn();
+                return;
+            }
 
             var proxy = other.GetComponent<ZombieHurtProxy>();
             if (proxy == null)
