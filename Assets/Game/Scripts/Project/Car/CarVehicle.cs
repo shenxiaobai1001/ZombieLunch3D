@@ -225,7 +225,12 @@ namespace Game.Car
             }
 
             TickTurn(dt);
-            rb.velocity = input * DriveSpeed;
+            // 驾驶位移按车身碰撞盒滑动。玩家圆碰撞半径约 1.2，车身约 5.5×12，
+            // 只推玩家刚体时车会先叠进建筑一半，圆碰到墙才停。
+            Vector2 delta = input * (DriveSpeed * dt);
+            Vector2 drivePos = ResolveDrivePosition(rb.position, delta);
+            rb.velocity = Vector2.zero;
+            rb.MovePosition(drivePos);
 
             if (moving)
             {
@@ -250,6 +255,93 @@ namespace Game.Car
 
             ApplyBob(moving);
             TickZombieHits(rb.position, moving ? input : Vector2.zero);
+        }
+
+        static readonly RaycastHit2D[] DriveHits = new RaycastHit2D[24];
+        static readonly Collider2D[] DriveOverlaps = new Collider2D[24];
+        const float DriveSkin = 0.06f;
+
+        Vector2 ResolveDrivePosition(Vector2 origin, Vector2 delta)
+        {
+            var box = GetBodyCollider() as BoxCollider2D;
+            if (box == null || !box.enabled)
+                return origin + delta;
+
+            GetCarBoxWorld(box, out var size, out var angle);
+            Vector2 pos = origin + ComputeDepenetration(box);
+            Vector2 remain = delta;
+            for (int iter = 0; iter < 2; iter++)
+            {
+                float dist = remain.magnitude;
+                if (dist < 0.0001f) break;
+                Vector2 dir = remain / dist;
+                int n = Physics2D.BoxCastNonAlloc(pos, size, angle, dir, DriveHits, dist);
+                float best = dist;
+                Vector2 normal = Vector2.zero;
+                bool blocked = false;
+                for (int i = 0; i < n; i++)
+                {
+                    var h = DriveHits[i];
+                    if (!IsDriveBlocking(h.collider)) continue;
+                    if (h.distance < best)
+                    {
+                        best = h.distance;
+                        normal = h.normal;
+                        blocked = true;
+                    }
+                }
+
+                float allowed = blocked ? Mathf.Max(0f, best - DriveSkin) : dist;
+                pos += dir * Mathf.Min(allowed, dist);
+                if (!blocked || allowed >= dist - 0.0001f) break;
+
+                Vector2 leftover = dir * (dist - allowed);
+                remain = leftover - normal * Vector2.Dot(leftover, normal);
+            }
+
+            return pos;
+        }
+
+        Vector2 ComputeDepenetration(BoxCollider2D box)
+        {
+            var filter = new ContactFilter2D();
+            filter.useTriggers = false;
+            filter.useLayerMask = false;
+            int n = box.OverlapCollider(filter, DriveOverlaps);
+            Vector2 push = Vector2.zero;
+            for (int i = 0; i < n; i++)
+            {
+                var other = DriveOverlaps[i];
+                if (!IsDriveBlocking(other)) continue;
+                var dist = box.Distance(other);
+                if (!dist.isOverlapped) continue;
+                float depth = -dist.distance + DriveSkin;
+                if (depth > 0f)
+                    push += -dist.normal * depth;
+            }
+            return push;
+        }
+
+        static void GetCarBoxWorld(BoxCollider2D box, out Vector2 size, out float angle)
+        {
+            var s = box.transform.lossyScale;
+            size = new Vector2(Mathf.Abs(box.size.x * s.x), Mathf.Abs(box.size.y * s.y));
+            angle = box.transform.eulerAngles.z;
+        }
+
+        bool IsDriveBlocking(Collider2D c)
+        {
+            if (c == null || !c.enabled || c.isTrigger) return false;
+            if (c == BodyCollider) return false;
+            if (c.transform == transform || c.transform.IsChildOf(transform)) return false;
+            if (Driver != null)
+            {
+                var dt = Driver.transform;
+                if (c.transform == dt || c.transform.IsChildOf(dt)) return false;
+            }
+            if (c.GetComponentInParent<ZombieAgent>() != null) return false;
+            if (c.GetComponentInParent<CarVehicle>() != null) return false;
+            return true;
         }
 
         void TickTurn(float dt)

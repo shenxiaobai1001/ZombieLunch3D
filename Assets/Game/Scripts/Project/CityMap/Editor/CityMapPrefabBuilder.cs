@@ -183,6 +183,10 @@ namespace Game.CityMap.Editor
                 if (variant == null) continue;
                 variant.Footprint = footprint;
                 variant.IsOpenFacility = facility;
+                // 始终用预制体名同步 TypeId，避免复制错位导致 ForceTypeId 匹配失败
+                if (variant.gameObject != null && !string.IsNullOrEmpty(variant.gameObject.name))
+                    variant.TypeId = variant.gameObject.name;
+                EditorUtility.SetDirty(variant);
 
                 if (facility) catalog.OpenFacilities.Add(variant);
                 else

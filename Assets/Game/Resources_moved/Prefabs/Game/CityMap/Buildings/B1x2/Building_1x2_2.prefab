@@ -179,7 +179,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Footprint: 2
-  TypeId: Building_1x2_1
+  TypeId: Building_1x2_2
   IsOpenFacility: 0
   Weight: 1
   DisplayColor: {r: 1, g: 1, b: 1, a: 1}

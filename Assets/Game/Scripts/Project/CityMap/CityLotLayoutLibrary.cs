@@ -27,8 +27,8 @@ namespace Game.CityMap
         public float Weight2x1 = 1.0f;
         public float Weight1x2 = 1.0f;
         public float Weight2x2 = 0.8f;
-        public float Weight3x1 = 0.55f;
-        public float Weight1x3 = 0.55f;
+        public float Weight3x1 = 0.95f;
+        public float Weight1x3 = 0.95f;
 
         public static CityLotLayoutLibrary Load()
         {

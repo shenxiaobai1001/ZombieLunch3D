@@ -232,8 +232,8 @@ SpriteRenderer:
   m_AutoUVMaxDistance: 0.5
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
-  m_SortingLayerID: 2039485761
-  m_SortingLayer: 5
+  m_SortingLayerID: 1391229895
+  m_SortingLayer: 7
   m_SortingOrder: 41
   m_Sprite: {fileID: 21300000, guid: 93b6e29f5c3935446b9e14c41cfde42b, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -298,8 +298,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 07e5077f677557f4ea270b33f40ec154, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  Footprint: 3
-  TypeId: Building_2x2_1
+  Footprint: 5
+  TypeId: Building_1x3_1
   IsOpenFacility: 0
   Weight: 1
   DisplayColor: {r: 1, g: 1, b: 1, a: 1}
@@ -317,9 +317,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   Kind: 3
   LotSize: 0
-  BuildingFootprint: 3
+  BuildingFootprint: 5
   Layout2x2: 0
-  LayoutId: Building_2x2_1
+  LayoutId: Building_1x3_1
 --- !u!1 &5067949922908547518
 GameObject:
   m_ObjectHideFlags: 0

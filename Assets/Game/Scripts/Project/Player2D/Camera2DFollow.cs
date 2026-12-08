@@ -34,6 +34,20 @@ namespace Game.Player2D
             transform.rotation = Quaternion.identity;
         }
 
+        /// <summary>开局/传送后立刻对齐目标，避免 SmoothDamp 飞过去。</summary>
+        public void SnapToTarget()
+        {
+            if (Target == null)
+            {
+                var tagged = GameObject.FindGameObjectWithTag(PlayerTag);
+                if (tagged != null) Target = tagged.transform;
+            }
+            if (Target == null) return;
+            _velocity = Vector3.zero;
+            transform.position = new Vector3(Target.position.x, Target.position.y, CameraZ);
+            transform.rotation = Quaternion.identity;
+        }
+
         void LateUpdate()
         {
             if (Target == null)
