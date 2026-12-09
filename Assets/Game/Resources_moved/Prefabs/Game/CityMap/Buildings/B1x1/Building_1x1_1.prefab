@@ -82,7 +82,7 @@ GameObject:
   - component: {fileID: 8163215437537296077}
   m_Layer: 0
   m_Name: Door_2
-  m_TagString: Untagged
+  m_TagString: Door
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -265,7 +265,7 @@ BoxCollider2D:
   m_IsTrigger: 0
   m_UsedByEffector: 0
   m_UsedByComposite: 0
-  m_Offset: {x: 0.029964447, y: 2.004248}
+  m_Offset: {x: 0.029964447, y: 2.6288729}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0.5}
@@ -276,7 +276,7 @@ BoxCollider2D:
     adaptiveTiling: 0
   m_AutoTiling: 0
   serializedVersion: 2
-  m_Size: {x: 19.79541, y: 11.521221}
+  m_Size: {x: 19.79541, y: 10.271971}
   m_EdgeRadius: 0
 --- !u!1 &6594903443405849629
 GameObject:

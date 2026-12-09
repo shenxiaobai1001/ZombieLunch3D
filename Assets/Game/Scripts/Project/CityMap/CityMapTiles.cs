@@ -41,9 +41,10 @@ namespace Game.CityMap
             _b3x1 = Load("Buildings/Building_B3x1") ?? ScaleOrNull("Buildings/Ref_Building_B3x1");
             _b1x3 = Load("Buildings/Building_B1x3") ?? ScaleOrNull("Buildings/Ref_Building_B1x3");
 
-            _roadH = Load("Roads/Road_H") ?? ScaleOrNull("Roads/Ref_Road_H_AlongLot1x1");
-            _roadV = Load("Roads/Road_V") ?? ScaleOrNull("Roads/Ref_Road_V_AlongLot1x1");
-            _roadX = Load("Roads/Road_X") ?? ScaleOrNull("Roads/Ref_Road_Intersection_12x12");
+            // Roads 目录现为 Road_H1/Road_V2/Road_X1 等变体，勿再硬加载 Road_H/V/X（Yoo 会报 location invalid）
+            _roadH = ResolveRoad("H") ?? ScaleOrNull("Roads/Ref_Road_H_AlongLot1x1");
+            _roadV = ResolveRoad("V") ?? ScaleOrNull("Roads/Ref_Road_V_AlongLot1x1");
+            _roadX = ResolveRoad("X") ?? ScaleOrNull("Roads/Ref_Road_Intersection_12x12");
         }
 
         public static void InvalidateCache()
@@ -138,7 +139,7 @@ namespace Game.CityMap
             Vector2 sizeHint,
             float colliderScale)
         {
-            var go = Object.Instantiate(prefab, parent, false);
+            var go = InstantiatePrefabLinked(prefab, parent);
             if (worldSpace) go.transform.position = localOrWorldPos;
             else go.transform.localPosition = localOrWorldPos;
             go.transform.localRotation = Quaternion.identity;
@@ -275,6 +276,87 @@ namespace Game.CityMap
                 if (!char.IsDigit(rest[i])) return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// 放入地图时用断开的副本，不嵌套预制体链接。
+        /// CityMap_Fixed 体积很大，若保持链接，改任意 Building 子物体都会触发整图重写，编辑器极卡。
+        /// 需要把最新建筑推进地图时，用菜单「刷新建筑」。
+        /// </summary>
+        public static GameObject InstantiatePrefabLinked(GameObject prefab, Transform parent)
+        {
+            if (prefab == null) return null;
+            var go = Object.Instantiate(prefab, parent, false);
+            if (go != null) go.name = prefab.name;
+            return go;
+        }
+
+        /// <summary>解析 Road_H / Road_H1.. 等同轴向变体，避免加载不存在的 Road_V/Road_X。</summary>
+        static GameObject ResolveRoad(string axisKey)
+        {
+            axisKey = (axisKey ?? "").Trim().ToUpperInvariant();
+            if (axisKey.Length == 0) return null;
+
+            GameObject bestArt = null;
+            GameObject bestAny = null;
+
+            void Consider(GameObject go)
+            {
+                if (go == null) return;
+                if (bestAny == null) bestAny = go;
+                if (LooksLikeArtPrefab(go) && bestArt == null)
+                    bestArt = go;
+            }
+
+#if UNITY_EDITOR
+            string roadsDir = $"{AssetRoot}/Roads";
+            if (UnityEditor.AssetDatabase.IsValidFolder(roadsDir))
+            {
+                string prefix = "road" + axisKey.ToLowerInvariant();
+                var guids = UnityEditor.AssetDatabase.FindAssets("t:Prefab", new[] { roadsDir });
+                for (int i = 0; i < guids.Length; i++)
+                {
+                    string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guids[i]);
+                    string file = System.IO.Path.GetFileNameWithoutExtension(path);
+                    string n = NormalizeLotSizeKey(file); // 去下划线并小写 → roadh1
+                    if (n != prefix && !n.StartsWith(prefix)) continue;
+                    string rest = n.Length > prefix.Length ? n.Substring(prefix.Length) : "";
+                    bool ok = rest.Length == 0;
+                    if (!ok)
+                    {
+                        ok = true;
+                        for (int c = 0; c < rest.Length; c++)
+                        {
+                            if (!char.IsDigit(rest[c])) { ok = false; break; }
+                        }
+                    }
+                    if (!ok) continue;
+                    Consider(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path));
+                }
+            }
+#endif
+
+            if (bestArt != null || bestAny != null)
+                return bestArt != null ? bestArt : bestAny;
+
+            // 运行时：只试编号变体，不碰已删除的 Road_H/V/X
+            for (int v = 1; v <= 8; v++)
+                Consider(TryLoadExisting($"Roads/Road_{axisKey}{v}"));
+            Consider(TryLoadExisting($"Roads/Road_{axisKey}"));
+            return bestArt != null ? bestArt : bestAny;
+        }
+
+        /// <summary>仅当资源存在时加载；编辑器先查 AssetDatabase，避免 Yoo 对无效 location 报错。</summary>
+        static GameObject TryLoadExisting(string relativeUnderCityMap)
+        {
+#if UNITY_EDITOR
+            string path = $"{AssetRoot}/{relativeUnderCityMap}.prefab";
+            var fromEditor = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (fromEditor != null) return fromEditor;
+            // 编辑器生成地图时不要盲打 Yoo，否则缺 Road_V 会刷红字
+            if (!Application.isPlaying) return null;
+#endif
+            return Load(relativeUnderCityMap);
         }
 
         static GameObject Load(string relativeUnderCityMap)

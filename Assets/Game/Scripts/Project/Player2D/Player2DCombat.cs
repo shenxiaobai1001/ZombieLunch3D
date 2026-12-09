@@ -56,6 +56,8 @@ namespace Game.Player2D
         public string SfxFirePistol = "Game/手枪";
         public string SfxFireShotgun = "Game/霰弹枪";
         public string SfxFireSubmachinegun = "Game/冲锋枪";
+        public string SfxMeleeSwing = "Game/挥舞";
+        public string SfxMeleeHit = "Game/击中";
 
         [Header("近战")]
         public float MeleeActiveTime = 0.12f;
@@ -73,6 +75,7 @@ namespace Game.Player2D
         float _nextMeleeTime;
         float _meleeDisableAt;
         bool _meleeActive;
+        bool _meleeHitSfxPlayed;
 
         readonly HashSet<int> _meleeHitIds = new HashSet<int>();
         readonly Collider2D[] _meleeOverlaps = new Collider2D[48];
@@ -392,7 +395,11 @@ namespace Game.Player2D
             if (Controller != null)
                 Controller.PlayMeleeAttack();
 
+            if (!string.IsNullOrEmpty(SfxMeleeSwing))
+                Sound.PlaySound(SfxMeleeSwing, show_warn_log: false);
+
             _meleeHitIds.Clear();
+            _meleeHitSfxPlayed = false;
             SetMeleeHitbox(true);
             _meleeActive = true;
             _meleeDisableAt = Time.time + MeleeActiveTime;
@@ -408,6 +415,7 @@ namespace Game.Player2D
             float damage = cfg != null ? cfg.MeleeDamage : 10f;
             Vector2 facing = GetFacing();
             Vector2 knock = facing.sqrMagnitude > 0.0001f ? facing.normalized : Vector2.right;
+            int hitCountBefore = _meleeHitIds.Count;
 
             // 物理重叠：严格按红色 BoxCollider 形状
             int n = Physics2D.OverlapCollider(MeleeHitbox, _meleeFilter, _meleeOverlaps);
@@ -427,6 +435,14 @@ namespace Game.Player2D
             // 逻辑命中：同样贴合判定框，不再用放大圆扫
             if (ZombieManager.Instance != null)
                 ZombieManager.Instance.ApplyMeleeBox(MeleeHitbox, damage, knock, _meleeHitIds);
+
+            // 本刀首次命中任意僵尸时播一次击中（多只也只播一个）
+            if (!_meleeHitSfxPlayed && _meleeHitIds.Count > hitCountBefore)
+            {
+                _meleeHitSfxPlayed = true;
+                if (!string.IsNullOrEmpty(SfxMeleeHit))
+                    Sound.PlaySound(SfxMeleeHit, show_warn_log: false);
+            }
         }
 
         void AlignMeleeHitbox(Vector2 facing)

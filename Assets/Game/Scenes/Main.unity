@@ -24,9 +24,9 @@ RenderSettings:
   m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
   m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
   m_AmbientIntensity: 1
-  m_AmbientMode: 0
+  m_AmbientMode: 3
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_SkyboxMaterial: {fileID: 0}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -50,7 +50,7 @@ LightmapSettings:
     m_IndirectOutputScale: 1
     m_AlbedoBoost: 1
     m_EnvironmentLightingMode: 0
-    m_EnableBakedLightmaps: 1
+    m_EnableBakedLightmaps: 0
     m_EnableRealtimeLightmaps: 0
   m_LightmapEditorSettings:
     serializedVersion: 12
@@ -518,8 +518,8 @@ MonoBehaviour:
     KnockbackScale: 1
     IdleAnimFps: 3
     MoveAnimFps: 3
-    AttackAnimFps: 1
-    Attack2AnimFps: 1
+    AttackAnimFps: 3
+    Attack2AnimFps: 3
     MoveAnimSpeed: 1
     AttackAnimSpeed: 3
     BodyDamageMul: 1
@@ -745,7 +745,7 @@ MonoBehaviour:
   _legacyTuneMerged: 1
   IceSlowMul: 0.5
   IceSlowDuration: 3
-  ShowContactDebug: 1
+  ShowContactDebug: 0
   CrushPlayerRadius: 0.4
   BossSkillCooldown: 3.2
   BossAtk2Chance: 0.45
@@ -1326,7 +1326,7 @@ MonoBehaviour:
   TuneNut:
     Type: 4
     MaxHp: 40
-    Radius: 0.7
+    Radius: 0.3
     VisualScale: 1
     MoveSpeed: 0
     FollowStopDistance: 1.6
@@ -1356,11 +1356,11 @@ MonoBehaviour:
     HealAmount: 2
     HealInterval: 2.5
     SunProduceAmount: 25
-    IdleAnimFps: 5
-    MoveAnimFps: 5
-    AttackAnimFps: 5
-    AppearAnimFps: 5
-    TriggerAnimFps: 5
+    IdleAnimFps: 3
+    MoveAnimFps: 3
+    AttackAnimFps: 3
+    AppearAnimFps: 3
+    TriggerAnimFps: 3
   TuneSun:
     Type: 5
     MaxHp: 10
@@ -1420,7 +1420,7 @@ MonoBehaviour:
   PlayerContactPadding: 0.55
   PlantContactRadiusScale: 4.8
   PlantMinContactRadius: 2.325
-  ShowContactDebug: 1
+  ShowContactDebug: 0
   BuildingMask:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -1492,8 +1492,10 @@ MonoBehaviour:
   Player: {fileID: 0}
   LayoutLibrary: {fileID: 11400000, guid: 9838ec1bd2bd7e346ae765f877c73489, type: 2}
   BuildingCatalog: {fileID: 11400000, guid: c68034558912cd6488bb5fd3395e4957, type: 2}
+  PlayerStartPos: {fileID: 0}
+  CarStartPos: {fileID: 0}
   PlayMode: 1
-  FixedMapPrefab: {fileID: 1162852915484912332, guid: 26eee1ec4c87b7844b450d1542e9b952, type: 3}
+  FixedMapPrefab: {fileID: 8111374620216203435, guid: 26eee1ec4c87b7844b450d1542e9b952, type: 3}
   EnableCityGeneration: 1
   AutoBootstrap2DScene: 1
   LotPadColor: {r: 0.75, g: 0.72, b: 0.65, a: 1}
@@ -1505,6 +1507,9 @@ MonoBehaviour:
   PregenFraction: 0.33333334
   PregenAheadCells: 2
   UnloadRadiusCells: 6
+  CullFixedMapByProximity: 1
+  FixedCullPadding: 28
+  FixedCullMoveThreshold: 4
   OverrideWeight1x1: -1
   OverrideWeight2x1: -1
   OverrideWeight1x2: -1
@@ -1711,7 +1716,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5094911533849907796, guid: 4c28ec9b0f34a754fa2bc575845cd903, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -441.9
+      value: -549.1
       objectReference: {fileID: 0}
     - target: {fileID: 5094911533849907796, guid: 4c28ec9b0f34a754fa2bc575845cd903, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -1850,6 +1855,26 @@ PrefabInstance:
       propertyPath: m_AnchorMax.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 1025049771249921118, guid: eb6b47eb2c99f8a488c9d6c5bd0fc8c0, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1025049771249921118, guid: eb6b47eb2c99f8a488c9d6c5bd0fc8c0, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1025049771249921118, guid: eb6b47eb2c99f8a488c9d6c5bd0fc8c0, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1025049772429524240, guid: eb6b47eb2c99f8a488c9d6c5bd0fc8c0, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1025049772429524240, guid: eb6b47eb2c99f8a488c9d6c5bd0fc8c0, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2851492535765424920, guid: eb6b47eb2c99f8a488c9d6c5bd0fc8c0, type: 3}
       propertyPath: m_AnchorMax.x
       value: 0
@@ -1885,10 +1910,6 @@ PrefabInstance:
     - target: {fileID: 4094523665011321374, guid: eb6b47eb2c99f8a488c9d6c5bd0fc8c0, type: 3}
       propertyPath: m_Name
       value: UIPlayerState
-      objectReference: {fileID: 0}
-    - target: {fileID: 4934926952697292676, guid: eb6b47eb2c99f8a488c9d6c5bd0fc8c0, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: -91
       objectReference: {fileID: 0}
     - target: {fileID: 6841793428268421625, guid: eb6b47eb2c99f8a488c9d6c5bd0fc8c0, type: 3}
       propertyPath: m_Pivot.x

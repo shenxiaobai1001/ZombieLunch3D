@@ -218,10 +218,23 @@ namespace Game.Car
                 input.Normalize();
 
             bool moving = input.sqrMagnitude > 0.01f;
+            var stats = Player2DStats.Instance;
+            bool hasGas = stats == null || stats.HasGasoline;
+            if (!hasGas)
+            {
+                moving = false;
+                input = Vector2.zero;
+            }
+
+            if (stats != null)
+                stats.NotifyMoving(moving);
+
             if (moving)
             {
                 _lastMoveDir = input.normalized;
                 _targetIndex = DirToAngleIndex(_lastMoveDir);
+                if (stats != null)
+                    stats.TryConsumeGasoline(stats.GasolineDrainDrive * input.magnitude * dt);
             }
 
             TickTurn(dt);

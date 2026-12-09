@@ -64,6 +64,7 @@ namespace Game.Player2D
             if (!Input.GetKeyDown(InteractKey))
                 return;
 
+            // 室内外进出已改为踩门自动切换，F 只负责上下车
             if (IsDriving)
                 ExitVehicle();
             else

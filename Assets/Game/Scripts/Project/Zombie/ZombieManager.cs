@@ -133,8 +133,8 @@ namespace Game.Zombie
         public float IceSlowMul = 0.5f;
         [Tooltip("寒冰减速持续时间（秒）")]
         public float IceSlowDuration = 3f;
-        [Tooltip("显示僵尸占位半径环")]
-        public bool ShowContactDebug = true;
+        [Tooltip("显示僵尸占位半径环（红）。场景里 ZombieManager 勾选即可开关")]
+        public bool ShowContactDebug = false;
 
         [Header("冰车碾压")]
         [Tooltip("接触判定 = 冰车 Radius + 该值；碰到玩家即持续掉血")]
@@ -616,9 +616,14 @@ namespace Game.Zombie
                 agent.AnimSet.AnimFps = GetAnimFps(type, ZombieState.Move);
             float vScale = stats.VisualScale > 0.01f ? stats.VisualScale : 1f;
             agent.transform.localScale = Vector3.one * vScale;
+
+            // 建筑挡路半径：优先用你在僵尸预制体上调的碰撞体（缩放后）
+            float bodyR = ResolveBodyRadius(agent, stats.Radius);
+
             float hurtScale = PlayerBulletManager.Instance != null
                 ? PlayerBulletManager.Instance.ZombieHurtRadiusScale
                 : 2.2f;
+            // 受击圈可放大，但不再拿它覆盖建筑挡路半径
             agent.ApplyHurtRadius(stats.Radius * hurtScale);
             agent.Bind(idx);
 
@@ -640,7 +645,7 @@ namespace Game.Zombie
                 SkillElapsed = 0f,
                 SkillEventDone = false,
                 BossNextAtk2 = false,
-                Radius = stats.Radius,
+                Radius = bodyR,
                 Exploding = false,
                 ExplodeT = 0f,
                 Agent = agent,
@@ -791,6 +796,134 @@ namespace Game.Zombie
                 pos = s.Pos;
             }
             return index >= 0;
+        }
+
+        /// <summary>把附近僵尸从中心挤到 clearRadius 外（樱桃/辣椒安放用）。</summary>
+        public int PushAwayFromPoint(Vector2 center, float clearRadius)
+        {
+            if (_slots == null || clearRadius <= 0.01f) return 0;
+            float r2 = clearRadius * clearRadius;
+            int n = 0;
+            for (int i = 0; i < _active.Count; i++)
+            {
+                int idx = _active[i];
+                ref var s = ref _slots[idx];
+                if (!s.Active || s.Exploding) continue;
+                Vector2 delta = s.Pos - center;
+                float distSq = delta.sqrMagnitude;
+                if (distSq > r2) continue;
+
+                Vector2 away;
+                if (distSq < 0.0001f)
+                {
+                    float ang = idx * 2.399963f;
+                    away = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+                }
+                else away = delta / Mathf.Sqrt(distSq);
+
+                Vector2 target = center + away * clearRadius;
+                s.Pos = MoveWithBuildings(s.Pos, target - s.Pos, s.Radius);
+                s.Vel = Vector2.zero;
+                s.KnockVel = Vector2.zero;
+                if (s.Agent != null)
+                    s.Agent.transform.position = new Vector3(s.Pos.x, s.Pos.y, 0f);
+                n++;
+            }
+            if (n > 0) InvalidateHash();
+            return n;
+        }
+
+        /// <summary>收集中心附近的僵尸索引（用于登记走过门）。minY 有值时必须不低于该高度。</summary>
+        public void CollectIndicesNear(Vector2 center, float radius, HashSet<int> dst, float? minY = null)
+        {
+            if (dst == null || _slots == null || radius <= 0f) return;
+            float r2 = radius * radius;
+            for (int i = 0; i < _active.Count; i++)
+            {
+                int idx = _active[i];
+                ref var s = ref _slots[idx];
+                if (!s.Active || s.Exploding) continue;
+                if (minY.HasValue && s.Pos.y < minY.Value) continue;
+                if ((s.Pos - center).sqrMagnitude <= r2)
+                    dst.Add(idx);
+            }
+        }
+
+        /// <summary>只挪「碰过门」且仍在门上方的僵尸；围在屋外的不碰。</summary>
+        public int EvictIds(HashSet<int> ids, float stillInsideMinY, Vector2 exitPos, float scatter = 0.8f)
+        {
+            if (ids == null || ids.Count == 0 || _slots == null) return 0;
+            int n = 0;
+            float scatterX = Mathf.Max(0.05f, scatter);
+            foreach (int idx in ids)
+            {
+                if (idx < 0 || idx >= _slots.Length) continue;
+                ref var s = ref _slots[idx];
+                if (!s.Active || s.Exploding) continue;
+                Vector2 pos = s.Agent != null ? (Vector2)s.Agent.transform.position : s.Pos;
+                if (pos.y < stillInsideMinY && s.Pos.y < stillInsideMinY) continue;
+
+                float dx = Random.Range(-scatterX, scatterX);
+                s.Pos = new Vector2(exitPos.x + dx, exitPos.y);
+                s.Vel = Vector2.zero;
+                s.KnockVel = Vector2.zero;
+                if (s.Agent != null)
+                    s.Agent.transform.position = new Vector3(s.Pos.x, s.Pos.y, 0f);
+                n++;
+            }
+            if (n > 0) InvalidateHash();
+            return n;
+        }
+
+        /// <summary>仅对指定索引：叠墙则沿方向顶出。</summary>
+        public int PushClearIdsOfBuildings(HashSet<int> ids, Vector2 dir, int maxSteps = 6)
+        {
+            if (ids == null || ids.Count == 0 || _slots == null) return 0;
+            if (dir.sqrMagnitude < 0.0001f) dir = Vector2.down;
+            dir.Normalize();
+            float step = 0.55f;
+            int n = 0;
+            foreach (int idx in ids)
+            {
+                if (idx < 0 || idx >= _slots.Length) continue;
+                ref var s = ref _slots[idx];
+                if (!s.Active || s.Exploding) continue;
+                if (!OverlapsBuilding(s.Pos, s.Radius)) continue;
+
+                for (int k = 0; k < maxSteps; k++)
+                {
+                    s.Pos += dir * step;
+                    if (!OverlapsBuilding(s.Pos, s.Radius)) break;
+                }
+                s.Vel = Vector2.zero;
+                s.KnockVel = Vector2.zero;
+                if (s.Agent != null)
+                    s.Agent.transform.position = new Vector3(s.Pos.x, s.Pos.y, 0f);
+                n++;
+            }
+            if (n > 0) InvalidateHash();
+            return n;
+        }
+
+        static float ResolveBodyRadius(ZombieAgent agent, float fallback)
+        {
+            float r = Mathf.Max(0.15f, fallback);
+            if (agent == null) return r;
+            var col = agent.HurtCollider != null
+                ? (Collider2D)agent.HurtCollider
+                : agent.GetComponent<Collider2D>();
+            if (col == null) return r;
+
+            if (col is CircleCollider2D circle)
+            {
+                float scale = Mathf.Max(
+                    Mathf.Abs(agent.transform.lossyScale.x),
+                    Mathf.Abs(agent.transform.lossyScale.y));
+                return Mathf.Max(r, circle.radius * scale);
+            }
+
+            var ext = col.bounds.extents;
+            return Mathf.Max(r, Mathf.Max(ext.x, ext.y));
         }
 
         /// <summary>对范围内普通僵尸造成伤害（排除 Boss）。</summary>
@@ -1303,9 +1436,9 @@ namespace Game.Zombie
                 float dist = Mathf.Sqrt(Mathf.Max(0.0001f, chaseDistSq));
                 bool playerDriving = !chasePlant && IsPlayerDriving();
                 float keepOut = chasePlant
-                    ? (PlantManager.Instance != null && PlantManager.Instance.TryGetPlantPos(targetPlant, out _, out float pr)
-                        ? GetPlantKeepOut(pr, s.Radius)
-                        : GetPlantKeepOut(0.45f, s.Radius))
+                    ? (PlantManager.Instance != null && PlantManager.Instance.TryGetPlantPos(targetPlant, out _, out float plantContact)
+                        ? GetPlantKeepOut(plantContact, s.Radius)
+                        : GetPlantKeepOut(GetPlantContactRadius(0.45f), s.Radius))
                     : GetPlayerKeepOut(s.Radius);
                 float atkRange = GetAttackRange(s.Type);
                 Vector2 desired;
@@ -1895,11 +2028,13 @@ namespace Game.Zombie
             return Mathf.Max(PlantMinContactRadius, plantLogicRadius * Mathf.Max(1f, PlantContactRadiusScale));
         }
 
-        float GetPlantKeepOut(float plantRadius, float zombieRadius)
+        /// <summary>
+        /// plantContactRadius：已是接触半径（PlantManager.TryGetPlantPos / ForEachPlantBody 已换算），勿再乘 Scale。
+        /// </summary>
+        float GetPlantKeepOut(float plantContactRadius, float zombieRadius)
         {
-            float plantR = GetPlantContactRadius(plantRadius);
             return Mathf.Max(0.85f,
-                plantR
+                plantContactRadius
                 + zombieRadius * Mathf.Max(0f, PlayerZombieRadiusScale)
                 + Mathf.Max(0f, PlantContactPadding));
         }
@@ -2268,11 +2403,12 @@ namespace Game.Zombie
             float len = delta.magnitude;
             if (len < 0.0000001f) return from;
 
-            float maxStep = Mathf.Max(0.15f, radius * 0.45f);
+            // 步长收紧，减少穿薄墙
+            float maxStep = Mathf.Max(0.08f, radius * 0.28f);
             if (len <= maxStep)
                 return TryMove(from, delta, radius);
 
-            int steps = Mathf.Clamp(Mathf.CeilToInt(len / maxStep), 1, 8);
+            int steps = Mathf.Clamp(Mathf.CeilToInt(len / maxStep), 1, 12);
             Vector2 step = delta / steps;
             Vector2 pos = from;
             for (int i = 0; i < steps; i++)
@@ -2325,7 +2461,9 @@ namespace Game.Zombie
             if (CarRegistry.OverlapsParked(pos, radius * 0.85f))
                 return true;
 
-            int n = Physics2D.OverlapCircleNonAlloc(pos, radius * 0.85f, _overlapCols, BuildingMask);
+            // 用完整逻辑半径检测，避免踩进墙缘 / 穿薄墙（门 isTrigger 仍会放过）
+            float r = Mathf.Max(0.12f, radius);
+            int n = Physics2D.OverlapCircleNonAlloc(pos, r, _overlapCols, BuildingMask);
             for (int i = 0; i < n; i++)
             {
                 var col = _overlapCols[i];
@@ -2359,7 +2497,7 @@ namespace Game.Zombie
 
         void ResolveBuildingPenetration(ref Slot s)
         {
-            float r = s.Radius * 0.9f;
+            float r = Mathf.Max(0.12f, s.Radius);
 
             // 车辆：直接弹到外缘（避免卡在车内部只挪半步）
             Vector2 ejected = CarRegistry.PushOutOfParked(s.Pos, r);

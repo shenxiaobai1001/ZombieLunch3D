@@ -5,8 +5,8 @@ using UnityEngine.UI;
 namespace Game.UI
 {
     /// <summary>
-    /// 显示玩家血量 / 食物 / 子弹 / 阳光。
-    /// 节点约定：Hp、Food、Bullet 下各有 Slider；SunState/tx_price 显示 X数量。
+    /// 显示玩家血量 / 饥饿 / 子弹 / 汽油 / 阳光。
+    /// 节点约定：Hp、Food、Bullet、Gasoline 下各有 Slider；也可为 food / food (1..3)。
     /// </summary>
     public sealed class UIPlayerState : MonoBehaviour
     {
@@ -16,6 +16,7 @@ namespace Game.UI
         public Slider HpSlider;
         public Slider FoodSlider;
         public Slider BulletSlider;
+        public Slider GasolineSlider;
 
         [Header("阳光")]
         public Text SunText;
@@ -56,11 +57,17 @@ namespace Game.UI
         void ResolveRefs()
         {
             if (HpSlider == null)
-                HpSlider = FindSlider("Hp");
+                HpSlider = FindSlider("Hp") ?? FindSlider("food");
             if (FoodSlider == null)
-                FoodSlider = FindSlider("Food");
+                FoodSlider = FindSlider("Food") ?? FindSlider("food (1)");
             if (BulletSlider == null)
-                BulletSlider = FindSlider("Bullet");
+                BulletSlider = FindSlider("Bullet") ?? FindSlider("food (2)");
+            if (GasolineSlider == null)
+                GasolineSlider = FindSlider("Gasoline")
+                                ?? FindSlider("Gas")
+                                ?? FindSlider("food (3)")
+                                ?? FindSlider("Slider Blue")
+                                ?? FindNthPlayerStateSlider(3);
 
             if (SunText == null)
             {
@@ -89,8 +96,22 @@ namespace Game.UI
                 var vg = transform.Find("V_Group");
                 if (vg != null) root = vg.Find(rootName);
             }
+            if (root == null)
+            {
+                var ps = transform.Find("PlayerState");
+                if (ps != null) root = ps.Find(rootName);
+            }
             if (root == null) return null;
             return root.GetComponentInChildren<Slider>(true);
+        }
+
+        Slider FindNthPlayerStateSlider(int index)
+        {
+            var ps = transform.Find("PlayerState");
+            if (ps == null) return null;
+            var sliders = ps.GetComponentsInChildren<Slider>(true);
+            if (sliders == null || index < 0 || index >= sliders.Length) return null;
+            return sliders[index];
         }
 
         public void Refresh()
@@ -100,10 +121,10 @@ namespace Game.UI
                 Stats = Player2DStats.Instance ?? FindObjectOfType<Player2DStats>();
             if (Stats == null) return;
 
-            // Mini UI Slider 默认 min=1 max=100；Stats 给的是 0~1，需映射到滑条区间
             SetSliderNormalized(HpSlider, Stats.Hp01);
             SetSliderNormalized(FoodSlider, Stats.Food01);
             SetSliderNormalized(BulletSlider, Stats.Ammo01);
+            SetSliderNormalized(GasolineSlider, Stats.Gasoline01);
             if (SunText != null) SunText.text = $"X{Stats.Sun}";
         }
 

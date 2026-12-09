@@ -71,6 +71,21 @@ namespace Game.CityMap.Editor
             EditorGUILayout.LabelField($"格子: {cells}×{cells}  实际边长: {actual:0.#}  (pitch={CityMapMetrics.CellPitch})");
 
             EditorGUILayout.Space(8);
+            EditorGUILayout.HelpBox(
+                "改完 Buildings / Lots 预制体后，点下面「刷新建筑」即可同步到当前场景地图，不用整图重生成。",
+                MessageType.None);
+
+            var prev = GUI.backgroundColor;
+            GUI.backgroundColor = new Color(0.45f, 0.85f, 0.55f);
+            if (GUILayout.Button("刷新建筑（同步最新预制体，不重生成地图）", GUILayout.Height(40)))
+            {
+                CityMapPrefabBuilder.RefreshBuildingsOnOpenMapSilent(out int b, out int lots);
+                ShowNotification(new GUIContent($"已刷新 建筑{b} / 地块{lots}"));
+                Debug.Log($"[CityMap] 刷新完成：建筑 {b}，地块 {lots}");
+            }
+            GUI.backgroundColor = prev;
+
+            EditorGUILayout.Space(6);
             if (_solidColorMode)
             {
                 if (GUILayout.Button("确保纯色图块 / ScaleRefs", GUILayout.Height(28)))

@@ -94,12 +94,18 @@ namespace Game.Plant
         [Tooltip("玩家占位额外外壳")]
         public float PlayerContactPadding = 0.55f;
         [Header("植物占位（与僵尸侧一致，可看绿色调试环）")]
-        [Tooltip("植物逻辑半径 → 接触半径倍率")]
+        [Tooltip("植物逻辑半径 → 接触半径倍率（射手等）")]
         public float PlantContactRadiusScale = 4.8f;
-        [Tooltip("植物占位最小半径")]
+        [Tooltip("植物占位最小半径（射手等）")]
         public float PlantMinContactRadius = 2.325f;
-        [Tooltip("显示模拟碰撞半径环（按参数实时变化）")]
-        public bool ShowContactDebug = true;
+        [Tooltip("坚果逻辑半径 → 接触半径倍率（单独调；大会在坚果之间卡僵尸）")]
+        public float NutContactRadiusScale = 2.0f;
+        [Tooltip("坚果占位最小半径")]
+        public float NutMinContactRadius = 1.15f;
+        [Tooltip("樱桃/辣椒安放时挤开周围僵尸、植物的半径（自身无碰撞）")]
+        public float BoomPlaceClearRadius = 2.8f;
+        [Tooltip("显示模拟碰撞半径环（人物蓝/植物绿）。场景里 PlantManager 勾选即可开关")]
+        public bool ShowContactDebug = false;
         [Tooltip("建筑层（挡植物移动，避免挤进房子）")]
         public LayerMask BuildingMask = ~0;
         [HideInInspector] public float FollowSlotSpacing = 6.6f;
@@ -469,7 +475,7 @@ namespace Game.Plant
             float bodyR = Mathf.Max(0.3f, GetTune(type).Radius);
             float spread = preferRadius > 0.01f ? preferRadius : Mathf.Max(SpawnRingMax, CrowdHalfWidth);
             Vector2 pos;
-            if (!TryFindCrowdSpawnSlot(center, spread, bodyR, out pos))
+            if (!TryFindCrowdSpawnSlot(center, spread, bodyR, out pos, type))
             {
                 Vector2 jitter = new Vector2(
                     Random.Range(-CrowdHalfWidth, CrowdHalfWidth),
@@ -507,23 +513,25 @@ namespace Game.Plant
             return new Vector2(Mathf.Clamp(p.x, min.x, max.x), Mathf.Clamp(p.y, min.y, max.y));
         }
 
-        float EffectiveSpawnX(float bodyRadius = 0f)
+        float EffectiveSpawnX(float bodyRadius = 0f, PlantType type = PlantType.PeaShooter)
         {
             float x = SpawnSpacingX > 0.01f ? SpawnSpacingX : SpawnMinSpacing;
-            // 不再强制抬到 8.4；只按体型和面板值
-            return Mathf.Max(0.6f, x, bodyRadius * 2.2f);
+            float contact = GetPlantContactRadius(type, Mathf.Max(0.25f, bodyRadius));
+            return Mathf.Max(0.6f, x, contact * 1.15f);
         }
 
-        float EffectiveSpawnY(float bodyRadius = 0f)
+        float EffectiveSpawnY(float bodyRadius = 0f, PlantType type = PlantType.PeaShooter)
         {
             float y = SpawnSpacingY > 0.01f ? SpawnSpacingY : SpawnMinSpacing;
-            return Mathf.Max(0.6f, y, bodyRadius * 2.2f);
+            float contact = GetPlantContactRadius(type, Mathf.Max(0.25f, bodyRadius));
+            return Mathf.Max(0.6f, y, contact * 1.15f);
         }
 
-        bool TryFindCrowdSpawnSlot(Vector2 center, float spread, float bodyRadius, out Vector2 pos)
+        bool TryFindCrowdSpawnSlot(Vector2 center, float spread, float bodyRadius, out Vector2 pos,
+            PlantType type = PlantType.PeaShooter)
         {
-            float sx = EffectiveSpawnX(bodyRadius);
-            float sy = EffectiveSpawnY(bodyRadius);
+            float sx = EffectiveSpawnX(bodyRadius, type);
+            float sy = EffectiveSpawnY(bodyRadius, type);
             float hw = Mathf.Max(spread * 0.55f, CrowdHalfWidth);
             float hd = Mathf.Max(spread * 0.4f, CrowdHalfDepth);
             for (int attempt = 0; attempt < 64; attempt++)
@@ -569,8 +577,12 @@ namespace Game.Plant
                 int idx = _active[i];
                 ref var s = ref _slots[idx];
                 if (!s.Active) continue;
-                float needX = hx + s.Radius * 0.5f;
-                float needY = hy + s.Radius * 0.5f;
+                // 樱桃/辣椒无占位，不挡其它植物落点
+                if (s.Type == PlantType.Cherry || s.Type == PlantType.Papper) continue;
+                // 坚果等用接触半径占位，避免种得太近把僵尸卡在虚拟圈缝里
+                float other = GetPlantContactRadius(s.Type, s.Radius);
+                float needX = hx + other * 0.55f;
+                float needY = hy + other * 0.55f;
                 if (Mathf.Abs(s.Pos.x - pos.x) < needX && Mathf.Abs(s.Pos.y - pos.y) < needY)
                     return true;
             }
@@ -613,6 +625,14 @@ namespace Game.Plant
             if (boom && (agent.AnimSet == null || agent.AnimSet.BoomFrames == null || agent.AnimSet.BoomFrames.Length == 0))
                 Debug.LogWarning($"[Plant] {type} 植物预制体缺少 BoomFrames，请确认 Prefab 指向 Plant_Cherry/Plant_Papper 而非特效预制体");
 
+            // 樱桃/辣椒：关闭碰撞体，安放时挤开周围单位
+            if (boom)
+            {
+                if (agent.HurtCollider != null)
+                    agent.HurtCollider.enabled = false;
+                agent.SetContactDebug(0f, false);
+            }
+
             _slots[idx] = new Slot
             {
                 Active = true,
@@ -630,7 +650,7 @@ namespace Game.Plant
                 SkillEventDone = false,
                 FlashUntil = 0f,
                 HealCd = sunflower ? 0.8f : 0.5f,
-                Radius = tune.Radius,
+                Radius = boom ? 0.05f : tune.Radius,
                 Follow = canFollow,
                 HasTaunt = type == PlantType.Nut,
                 LastAttackerZombie = -1,
@@ -654,12 +674,55 @@ namespace Game.Plant
             }
 
             _active.Add(idx);
+            if (boom)
+                ClearSpaceForBoom(pos, idx);
             // 樱桃/辣椒音效改到特效生成时再播
             if (!boom)
                 PlaySpawnSfx(type);
             if (boom)
                 Debug.Log($"[Plant] 生成 {type} idx={idx} pos={pos} prefab={prefab.name} boomFrames={(agent.AnimSet != null && agent.AnimSet.BoomFrames != null ? agent.AnimSet.BoomFrames.Length : 0)} fx={(type == PlantType.Cherry ? PrefabCherryFx : PrefabPapperFx)}");
             return idx;
+        }
+
+        /// <summary>樱桃/辣椒落地：挤开周围僵尸与其它植物，自身不占碰撞。</summary>
+        void ClearSpaceForBoom(Vector2 center, int selfIdx)
+        {
+            float clearR = Mathf.Max(1.2f, BoomPlaceClearRadius);
+            if (ZombieManager.Instance != null)
+                ZombieManager.Instance.PushAwayFromPoint(center, clearR);
+            PushPlantsAwayFromPoint(center, clearR, selfIdx);
+        }
+
+        void PushPlantsAwayFromPoint(Vector2 center, float clearRadius, int ignoreIdx)
+        {
+            if (_slots == null || clearRadius <= 0.01f) return;
+            float r2 = clearRadius * clearRadius;
+            for (int i = 0; i < _active.Count; i++)
+            {
+                int idx = _active[i];
+                if (idx == ignoreIdx) continue;
+                ref var s = ref _slots[idx];
+                if (!s.Active) continue;
+                if (s.Type == PlantType.Cherry || s.Type == PlantType.Papper) continue;
+
+                Vector2 delta = s.Pos - center;
+                float distSq = delta.sqrMagnitude;
+                if (distSq > r2) continue;
+
+                Vector2 away;
+                if (distSq < 0.0001f)
+                {
+                    float ang = idx * 2.399963f;
+                    away = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+                }
+                else away = delta / Mathf.Sqrt(distSq);
+
+                Vector2 target = center + away * clearRadius;
+                s.Pos = MoveWithBuildings(s.Pos, target - s.Pos, s.Radius);
+                s.Vel = Vector2.zero;
+                if (s.Agent != null)
+                    s.Agent.transform.position = new Vector3(s.Pos.x, s.Pos.y, 0f);
+            }
         }
 
         static Vector3 PlantBadgeOffset(PlantType type)
@@ -708,7 +771,15 @@ namespace Game.Plant
         }
 
         public float GetPlantContactRadius(float plantLogicRadius)
+            => GetPlantContactRadius(PlantType.PeaShooter, plantLogicRadius);
+
+        public float GetPlantContactRadius(PlantType type, float plantLogicRadius)
         {
+            if (type == PlantType.Nut)
+            {
+                return Mathf.Max(NutMinContactRadius,
+                    plantLogicRadius * Mathf.Max(1f, NutContactRadiusScale));
+            }
             return Mathf.Max(PlantMinContactRadius,
                 plantLogicRadius * Mathf.Max(1f, PlantContactRadiusScale));
         }
@@ -833,7 +904,7 @@ namespace Game.Plant
                 if (idx < 0 || idx >= _slots.Length) continue;
                 ref var s = ref _slots[idx];
                 if (!s.Active) continue;
-                float plantR = GetPlantContactRadius(s.Radius);
+                float plantR = GetPlantContactRadius(s.Type, s.Radius);
                 float need = ballR + plantR;
                 if ((s.Pos - center).sqrMagnitude > need * need) continue;
                 Kill(idx);
@@ -907,11 +978,12 @@ namespace Game.Plant
             ref var s = ref _slots[index];
             if (!s.Active) return false;
             pos = s.Pos;
-            radius = s.Radius;
+            // 返回接触半径，供僵尸 keepOut / 出手距离使用（避免再二次放大）
+            radius = GetPlantContactRadius(s.Type, s.Radius);
             return true;
         }
 
-        /// <summary>供僵尸占位：枚举有体积的植物（坐地/站立均可）。radius 为逻辑半径。</summary>
+        /// <summary>供僵尸占位：枚举有体积的植物。radius 为接触半径（已按类型换算）。樱桃/辣椒不占位。</summary>
         public void ForEachPlantBody(System.Action<Vector2, float> fn)
         {
             if (fn == null || _slots == null) return;
@@ -920,11 +992,80 @@ namespace Game.Plant
                 int idx = _active[i];
                 ref var s = ref _slots[idx];
                 if (!s.Active) continue;
-                // 爆炸中的樱桃/辣椒仍占位到消失；坚果逻辑半径本身更大
-                float r = Mathf.Max(0.25f, s.Radius);
-                if (s.Type == PlantType.Nut) r = Mathf.Max(r, 0.85f);
+                if (s.Type == PlantType.Cherry || s.Type == PlantType.Papper) continue;
+                float r = GetPlantContactRadius(s.Type, Mathf.Max(0.25f, s.Radius));
                 fn(s.Pos, r);
             }
+        }
+
+        /// <summary>收集中心附近的植物索引（用于登记走过门）。minY 有值时必须不低于该高度。</summary>
+        public void CollectIndicesNear(Vector2 center, float radius, HashSet<int> dst, float? minY = null)
+        {
+            if (dst == null || _slots == null || radius <= 0f) return;
+            float r2 = radius * radius;
+            for (int i = 0; i < _active.Count; i++)
+            {
+                int idx = _active[i];
+                ref var s = ref _slots[idx];
+                if (!s.Active) continue;
+                if (minY.HasValue && s.Pos.y < minY.Value) continue;
+                if ((s.Pos - center).sqrMagnitude <= r2)
+                    dst.Add(idx);
+            }
+        }
+
+        /// <summary>只挪「碰过门」且仍在门上方的植物；围在屋外的不碰。</summary>
+        public int EvictIds(HashSet<int> ids, float stillInsideMinY, Vector2 exitPos, float scatter = 0.8f)
+        {
+            if (ids == null || ids.Count == 0 || _slots == null) return 0;
+            int n = 0;
+            float scatterX = Mathf.Max(0.05f, scatter);
+            foreach (int idx in ids)
+            {
+                if (idx < 0 || idx >= _slots.Length) continue;
+                ref var s = ref _slots[idx];
+                if (!s.Active) continue;
+                Vector2 pos = s.Agent != null ? (Vector2)s.Agent.transform.position : s.Pos;
+                if (pos.y < stillInsideMinY && s.Pos.y < stillInsideMinY) continue;
+
+                float dx = Random.Range(-scatterX, scatterX);
+                s.Pos = new Vector2(exitPos.x + dx, exitPos.y);
+                s.Vel = Vector2.zero;
+                if (s.Agent != null)
+                    s.Agent.transform.position = new Vector3(s.Pos.x, s.Pos.y, 0f);
+                if (s.Soil != null)
+                    s.Soil.transform.position = new Vector3(s.Pos.x, s.Pos.y + 1f, 0f);
+                n++;
+            }
+            return n;
+        }
+
+        /// <summary>仅对指定索引：叠墙则沿方向顶出。</summary>
+        public int PushClearIdsOfBuildings(HashSet<int> ids, Vector2 dir, int maxSteps = 6)
+        {
+            if (ids == null || ids.Count == 0 || _slots == null) return 0;
+            if (dir.sqrMagnitude < 0.0001f) dir = Vector2.down;
+            dir.Normalize();
+            float step = 0.55f;
+            int n = 0;
+            foreach (int idx in ids)
+            {
+                if (idx < 0 || idx >= _slots.Length) continue;
+                ref var s = ref _slots[idx];
+                if (!s.Active) continue;
+                if (!OverlapsBuilding(s.Pos, s.Radius)) continue;
+
+                for (int k = 0; k < maxSteps; k++)
+                {
+                    s.Pos += dir * step;
+                    if (!OverlapsBuilding(s.Pos, s.Radius)) break;
+                }
+                s.Vel = Vector2.zero;
+                if (s.Agent != null)
+                    s.Agent.transform.position = new Vector3(s.Pos.x, s.Pos.y, 0f);
+                n++;
+            }
+            return n;
         }
 
         void Update()
@@ -1011,7 +1152,10 @@ namespace Game.Plant
                     // 向日葵移动也用待机帧
                     var visState = s.Type == PlantType.SunFlower ? PlantState.Idle : s.State;
                     s.Agent.ApplyVisual(s.Pose, visState, s.Dir, s.AnimTime, s.Pos.y, flash, fps, hp01);
-                    s.Agent.SetContactDebug(GetPlantContactRadius(s.Radius), ShowContactDebug);
+                    if (s.Type == PlantType.Cherry || s.Type == PlantType.Papper)
+                        s.Agent.SetContactDebug(0f, false);
+                    else
+                        s.Agent.SetContactDebug(GetPlantContactRadius(s.Type, s.Radius), ShowContactDebug);
                 }
 
                 s.AnimTime += dt;
@@ -1257,7 +1401,7 @@ namespace Game.Plant
             ring.SetVisible(true);
         }
 
-        /// <summary>像僵尸一样：每帧硬保 FollowSepX/Y；贴墙推不动时才允许重叠。</summary>
+        /// <summary>跟随植物用 FollowSep；坚果用接触半径互相推开（否则种太近会卡僵尸）。</summary>
         void ResolvePlantHardSpacing()
         {
             float needX = Mathf.Max(0.4f, FollowSepX);
@@ -1269,22 +1413,41 @@ namespace Game.Plant
                 {
                     int ia = _active[i];
                     ref var a = ref _slots[ia];
-                    if (!a.Active || a.Pose != PlantPose.Stand || !a.Follow) continue;
+                    if (!a.Active) continue;
+                    bool aFollow = a.Pose == PlantPose.Stand && a.Follow;
+                    bool aNut = a.Type == PlantType.Nut;
+                    if (!aFollow && !aNut) continue;
 
                     for (int j = i + 1; j < _active.Count; j++)
                     {
                         int ib = _active[j];
                         ref var b = ref _slots[ib];
-                        if (!b.Active || b.Pose != PlantPose.Stand || !b.Follow) continue;
+                        if (!b.Active) continue;
+                        bool bFollow = b.Pose == PlantPose.Stand && b.Follow;
+                        bool bNut = b.Type == PlantType.Nut;
+                        if (!bFollow && !bNut) continue;
+                        // 跟随只和跟随挤；坚果和坚果/跟随都挤开
+                        if (!aNut && !bNut && !(aFollow && bFollow)) continue;
+
+                        float pairX = needX;
+                        float pairY = needY;
+                        if (aNut || bNut)
+                        {
+                            float ra = GetPlantContactRadius(a.Type, a.Radius);
+                            float rb = GetPlantContactRadius(b.Type, b.Radius);
+                            float minDist = (ra + rb) * 0.95f;
+                            pairX = Mathf.Max(pairX, minDist);
+                            pairY = Mathf.Max(pairY, minDist);
+                        }
 
                         float dx = a.Pos.x - b.Pos.x;
                         float dy = a.Pos.y - b.Pos.y;
                         float adx = Mathf.Abs(dx);
                         float ady = Mathf.Abs(dy);
-                        if (adx >= needX || ady >= needY) continue;
+                        if (adx >= pairX || ady >= pairY) continue;
 
-                        float penX = needX - adx;
-                        float penY = needY - ady;
+                        float penX = pairX - adx;
+                        float penY = pairY - ady;
                         Vector2 corr;
                         if (penX < penY)
                         {
@@ -1299,14 +1462,38 @@ namespace Game.Plant
                             corr = new Vector2(0f, sy * penY * 0.5f);
                         }
 
-                        // 双方都贴墙推不动 → 允许重叠；否则尽量推开
-                        Vector2 aNext = MoveWithBuildings(a.Pos, corr, a.Radius);
-                        Vector2 bNext = MoveWithBuildings(b.Pos, -corr, b.Radius);
-                        bool aMoved = (aNext - a.Pos).sqrMagnitude > 0.00001f;
-                        bool bMoved = (bNext - b.Pos).sqrMagnitude > 0.00001f;
+                        // 坚果不移动：只推开可跟随的一方；两坚果都固定则跳过（生成时已拉间隔）
+                        if (aNut && bNut) continue;
+                        if (aNut)
+                        {
+                            Vector2 bNext = MoveWithBuildings(b.Pos, -corr * 2f, b.Radius);
+                            if ((bNext - b.Pos).sqrMagnitude > 0.00001f)
+                            {
+                                b.Pos = bNext;
+                                if (b.Agent != null)
+                                    b.Agent.transform.position = new Vector3(b.Pos.x, b.Pos.y, 0f);
+                            }
+                            continue;
+                        }
+                        if (bNut)
+                        {
+                            Vector2 aNext = MoveWithBuildings(a.Pos, corr * 2f, a.Radius);
+                            if ((aNext - a.Pos).sqrMagnitude > 0.00001f)
+                            {
+                                a.Pos = aNext;
+                                if (a.Agent != null)
+                                    a.Agent.transform.position = new Vector3(a.Pos.x, a.Pos.y, 0f);
+                            }
+                            continue;
+                        }
+
+                        Vector2 aMove = MoveWithBuildings(a.Pos, corr, a.Radius);
+                        Vector2 bMove = MoveWithBuildings(b.Pos, -corr, b.Radius);
+                        bool aMoved = (aMove - a.Pos).sqrMagnitude > 0.00001f;
+                        bool bMoved = (bMove - b.Pos).sqrMagnitude > 0.00001f;
                         if (!aMoved && !bMoved) continue;
-                        if (aMoved) a.Pos = aNext;
-                        if (bMoved) b.Pos = bNext;
+                        if (aMoved) a.Pos = aMove;
+                        if (bMoved) b.Pos = bMove;
                         if (a.Agent != null)
                             a.Agent.transform.position = new Vector3(a.Pos.x, a.Pos.y, 0f);
                         if (b.Agent != null)
@@ -1377,7 +1564,8 @@ namespace Game.Plant
             if (CarRegistry.OverlapsParked(pos, radius * 0.85f))
                 return true;
 
-            int n = Physics2D.OverlapCircleNonAlloc(pos, radius * 0.85f, _overlapCols, BuildingMask);
+            float r = Mathf.Max(0.12f, radius);
+            int n = Physics2D.OverlapCircleNonAlloc(pos, r, _overlapCols, BuildingMask);
             for (int i = 0; i < n; i++)
             {
                 var col = _overlapCols[i];

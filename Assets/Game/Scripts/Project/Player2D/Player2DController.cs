@@ -116,6 +116,8 @@ namespace Game.Player2D
             }
             UICard.Ensure();
             UIHit.Ensure();
+            UIHitItem.Ensure();
+            CityMap.IndoorOutdoorManager.Ensure();
         }
 
         void DisableRedundantRootParts()
@@ -190,7 +192,15 @@ namespace Game.Player2D
             if (input.sqrMagnitude > 1f)
                 input.Normalize();
 
-            _body.velocity = input * MoveSpeed;
+            float speedMul = 1f;
+            var stats = Player2DStats.Instance;
+            if (stats != null)
+            {
+                speedMul = stats.MoveSpeedMul;
+                stats.NotifyMoving(input.sqrMagnitude > 0.01f);
+            }
+
+            _body.velocity = input * (MoveSpeed * speedMul);
             UpdateAnimation(input);
         }
 

@@ -89,11 +89,11 @@ namespace Game.CityMap
             bool solid = !slot.IsOpenFacility;
             GameObject go = null;
 
-            // 1) Buildings/ 预制体原样实例化（不改 sortingLayer / order）
+            // 1) Buildings/ 预制体放入地图（断开链接；同步请用「刷新建筑」）
             if (IsUsableBuildingPrefab(variant))
             {
                 var prefab = ResolvePrefabRoot(variant);
-                go = Object.Instantiate(prefab, slot.transform);
+                go = CityMapTiles.InstantiatePrefabLinked(prefab, slot.transform);
                 go.transform.localPosition = Vector3.zero;
                 go.transform.localRotation = Quaternion.identity;
                 go.transform.localScale = Vector3.one;

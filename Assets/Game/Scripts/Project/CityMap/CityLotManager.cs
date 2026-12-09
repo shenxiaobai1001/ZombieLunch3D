@@ -56,6 +56,14 @@ namespace Game.CityMap
         public int PregenAheadCells = 2;
         public int UnloadRadiusCells = 6;
 
+        [Header("FixedWrap 可视裁剪")]
+        [Tooltip("固定大地图只激活玩家视野附近的地块/马路，避免整图常驻渲染")]
+        public bool CullFixedMapByProximity = true;
+        [Tooltip("相对相机视野额外保留的边距（世界单位），防露边")]
+        public float FixedCullPadding = 28f;
+        [Tooltip("玩家移动超过该距离才重算一次裁剪")]
+        public float FixedCullMoveThreshold = 4f;
+
         [Header("尺寸权重覆盖（小于 0 则用 Library）")]
         public float OverrideWeight1x1 = -1f;
         public float OverrideWeight2x1 = -1f;
@@ -74,6 +82,9 @@ namespace Game.CityMap
         Transform _roadsRoot;
         Transform _fixedMapRoot;
         CityMapWrapDriver _wrapDriver;
+        readonly List<Transform> _fixedCullTargets = new List<Transform>(256);
+        Vector3 _lastFixedCullPos;
+        bool _fixedCullReady;
 
         static long CellKey(int x, int y) => ((long)x << 32) ^ (uint)y;
         static long RoadKey(int x, int y, bool east) => (((long)x << 32) ^ (uint)y) ^ (east ? 1L << 62 : 1L << 61);
@@ -317,10 +328,18 @@ namespace Game.CityMap
         void Update()
         {
             if (!EnableCityGeneration) return;
-            if (!IsStreaming) return;
 
             ResolvePlayer();
             if (Player == null) return;
+
+            if (IsFixedWrap)
+            {
+                UpdateFixedMapCulling(force: false);
+                _lastPlayerPos = Player.position;
+                return;
+            }
+
+            if (!IsStreaming) return;
 
             var pos = Player.position;
             var delta = pos - _lastPlayerPos;
@@ -373,6 +392,95 @@ namespace Game.CityMap
                 }
                 Player.position = spawn;
             }
+
+            CacheFixedCullTargets();
+            UpdateFixedMapCulling(force: true);
+        }
+
+        void CacheFixedCullTargets()
+        {
+            _fixedCullTargets.Clear();
+            _fixedCullReady = false;
+            if (_fixedMapRoot == null) return;
+
+            // Lots / Roads 下的直接子物体（每个地块、每段马路）
+            for (int c = 0; c < _fixedMapRoot.childCount; c++)
+            {
+                var group = _fixedMapRoot.GetChild(c);
+                if (group == null) continue;
+                string n = group.name;
+                bool isGroup = n.Equals("Lots", System.StringComparison.OrdinalIgnoreCase)
+                               || n.Equals("Roads", System.StringComparison.OrdinalIgnoreCase);
+                if (!isGroup) continue;
+                for (int i = 0; i < group.childCount; i++)
+                {
+                    var child = group.GetChild(i);
+                    if (child != null) _fixedCullTargets.Add(child);
+                }
+            }
+
+            // 兼容：地块不在 Lots 分组下、直接挂 CityLotInstance
+            if (_fixedCullTargets.Count == 0)
+            {
+                var lots = _fixedMapRoot.GetComponentsInChildren<CityLotInstance>(true);
+                for (int i = 0; i < lots.Length; i++)
+                {
+                    if (lots[i] != null) _fixedCullTargets.Add(lots[i].transform);
+                }
+            }
+
+            _fixedCullReady = _fixedCullTargets.Count > 0;
+        }
+
+        void UpdateFixedMapCulling(bool force = false)
+        {
+            if (!CullFixedMapByProximity || !IsFixedWrap || !_fixedCullReady) return;
+            if (Player == null) return;
+
+            Vector3 pos = Player.position;
+            if (!force && (pos - _lastFixedCullPos).sqrMagnitude < FixedCullMoveThreshold * FixedCullMoveThreshold)
+                return;
+            _lastFixedCullPos = pos;
+
+            GetViewRect(pos, out float minX, out float maxX, out float minY, out float maxY);
+
+            for (int i = 0; i < _fixedCullTargets.Count; i++)
+            {
+                var t = _fixedCullTargets[i];
+                if (t == null) continue;
+
+                // 用地块根位置 + 最大占地估算；马路用略小的半宽
+                float half = CityMapMetrics.UnitMeters * 1.6f;
+                var lot = t.GetComponent<CityLotInstance>();
+                if (lot != null)
+                {
+                    var size = CityMapMetrics.LotWorldSize(Mathf.Max(1, lot.CellsX), Mathf.Max(1, lot.CellsZ));
+                    half = Mathf.Max(size.x, size.y) * 0.5f + CityMapMetrics.RoadWidth;
+                }
+
+                Vector3 p = t.position;
+                bool visible = p.x + half >= minX && p.x - half <= maxX
+                               && p.y + half >= minY && p.y - half <= maxY;
+                if (t.gameObject.activeSelf != visible)
+                    t.gameObject.SetActive(visible);
+            }
+        }
+
+        void GetViewRect(Vector3 center, out float minX, out float maxX, out float minY, out float maxY)
+        {
+            float pad = Mathf.Max(0f, FixedCullPadding);
+            float halfH = 20f;
+            float halfW = 36f;
+            var cam = Camera.main;
+            if (cam != null && cam.orthographic)
+            {
+                halfH = cam.orthographicSize;
+                halfW = halfH * cam.aspect;
+            }
+            minX = center.x - halfW - pad;
+            maxX = center.x + halfW + pad;
+            minY = center.y - halfH - pad;
+            maxY = center.y + halfH + pad;
         }
 
         void ResolvePlayer()

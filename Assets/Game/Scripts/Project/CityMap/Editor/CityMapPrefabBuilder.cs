@@ -1,7 +1,9 @@
 #if UNITY_EDITOR
 using System.IO;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace Game.CityMap.Editor
 {
@@ -84,6 +86,201 @@ namespace Game.CityMap.Editor
                   "请再打开 Square Map Generator →「在当前场景生成地图」。";
             EditorUtility.DisplayDialog("City Map Catalog", msg, "OK");
             Selection.activeObject = AssetDatabase.LoadAssetAtPath<CityBuildingCatalog>(CatalogPath);
+        }
+
+        /// <summary>
+        /// 快速刷新：用最新 Buildings/Lots 预制体替换场景实例，不重铺路网、不随机重抽建筑。
+        /// </summary>
+        [MenuItem("Game/City Map/Refresh Buildings On Open Map")]
+        public static void RefreshBuildingsOnOpenMap()
+        {
+            int buildings = 0, lots = 0;
+            RefreshBuildingsOnOpenMapSilent(out buildings, out lots);
+            EditorUtility.DisplayDialog(
+                "刷新建筑/地块",
+                $"已用最新预制体替换（已断开嵌套链接）：\n建筑 {buildings} 个\n地块 {lots} 个\n\n" +
+                "布局与类型保持不变。请保存场景/地图预制体一次，之后改 Building 子物体就不会再卡很久。",
+                "OK");
+        }
+
+        public static void RefreshBuildingsOnOpenMapSilent(out int buildings, out int lots)
+        {
+            RefreshCatalogFromBuildingFoldersSilent(allowSolidFallback: false);
+            CityMapTiles.InvalidateCache();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            buildings = ReplaceScenePrefabsByKind(CityBlockKind.Building, FindBuildingPrefabPath);
+            buildings += ReplaceScenePrefabsByKind(CityBlockKind.OpenFacility, FindBuildingPrefabPath);
+            lots = ReplaceScenePrefabsByKind(CityBlockKind.LotPad, FindLotPrefabPath);
+
+            EditorSceneManager.MarkAllScenesDirty();
+        }
+
+        static int ReplaceScenePrefabsByKind(CityBlockKind kind, System.Func<string, string> findPath)
+        {
+            int n = 0;
+            var markers = Object.FindObjectsOfType<CityBlockMarker>(true);
+            // 先收集再替换，避免遍历中改层级
+            var list = new System.Collections.Generic.List<CityBlockMarker>(markers.Length);
+            for (int i = 0; i < markers.Length; i++)
+            {
+                var m = markers[i];
+                if (m != null && m.Kind == kind)
+                    list.Add(m);
+            }
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                var m = list[i];
+                if (m == null) continue;
+                var go = m.gameObject;
+                if (go == null) continue;
+
+                string typeId = ResolveTypeId(m, go);
+                string path = null;
+                if (kind == CityBlockKind.LotPad)
+                    path = FindLotPrefabPathBySize(m.LotSize, typeId);
+                else
+                    path = findPath(typeId);
+                if (string.IsNullOrEmpty(path)) continue;
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab == null) continue;
+
+                var parent = go.transform.parent;
+                int sibling = go.transform.GetSiblingIndex();
+                var localPos = go.transform.localPosition;
+                var localRot = go.transform.localRotation;
+                var localScale = go.transform.localScale;
+                var footprint = m.BuildingFootprint;
+                var lotSize = m.LotSize;
+                var layoutId = m.LayoutId;
+
+                // 断开嵌套预制体链接，避免改 Building 资源时重写整张 CityMap_Fixed
+                var copy = (GameObject)Object.Instantiate(prefab, parent);
+                if (copy == null) continue;
+                copy.name = prefab.name;
+                copy.transform.SetSiblingIndex(sibling);
+                copy.transform.localPosition = localPos;
+                copy.transform.localRotation = localRot;
+                copy.transform.localScale = localScale;
+
+                var marker = copy.GetComponent<CityBlockMarker>();
+                if (marker == null) marker = copy.AddComponent<CityBlockMarker>();
+                marker.Kind = kind;
+                marker.BuildingFootprint = footprint;
+                marker.LotSize = lotSize;
+                marker.LayoutId = string.IsNullOrEmpty(layoutId) ? typeId : layoutId;
+
+                var variant = copy.GetComponent<CityBuildingVariant>();
+                if (variant != null && string.IsNullOrEmpty(variant.TypeId))
+                    variant.TypeId = typeId;
+
+                Undo.RegisterCreatedObjectUndo(copy, "Refresh Map Prefab");
+                Undo.DestroyObjectImmediate(go);
+                n++;
+            }
+            return n;
+        }
+
+        static string ResolveTypeId(CityBlockMarker m, GameObject go)
+        {
+            string typeId = !string.IsNullOrEmpty(m.LayoutId) ? m.LayoutId : go.name;
+            int cut = typeId.IndexOf("(Clone)", System.StringComparison.Ordinal);
+            if (cut > 0) typeId = typeId.Substring(0, cut).Trim();
+            return typeId;
+        }
+
+        static string FindBuildingPrefabPath(string typeId)
+        {
+            if (string.IsNullOrEmpty(typeId)) return null;
+            string[] folders =
+            {
+                $"{BuildingDir}/B1x1", $"{BuildingDir}/B2x1", $"{BuildingDir}/B1x2",
+                $"{BuildingDir}/B2x2", $"{BuildingDir}/B3x1", $"{BuildingDir}/B1x3", FacilityDir,
+            };
+            for (int f = 0; f < folders.Length; f++)
+            {
+                if (!AssetDatabase.IsValidFolder(folders[f])) continue;
+                var guids = AssetDatabase.FindAssets($"{typeId} t:Prefab", new[] { folders[f] });
+                for (int i = 0; i < guids.Length; i++)
+                {
+                    string p = AssetDatabase.GUIDToAssetPath(guids[i]);
+                    if (System.IO.Path.GetFileNameWithoutExtension(p) == typeId)
+                        return p;
+                }
+            }
+            return null;
+        }
+
+        static string FindLotPrefabPath(string typeId) => FindLotPrefabPathBySize(default, typeId);
+
+        static string FindLotPrefabPathBySize(CityLotSize lotSize, string typeId)
+        {
+            if (!AssetDatabase.IsValidFolder(LotDir)) return null;
+            var guids = AssetDatabase.FindAssets("t:Prefab", new[] { LotDir });
+
+            if (!string.IsNullOrEmpty(typeId) && typeId != "LotPad")
+            {
+                for (int i = 0; i < guids.Length; i++)
+                {
+                    string p = AssetDatabase.GUIDToAssetPath(guids[i]);
+                    if (Path.GetFileNameWithoutExtension(p) == typeId)
+                        return p;
+                }
+            }
+
+            string sizeKey = LotSizeKey(lotSize);
+            if (string.IsNullOrEmpty(sizeKey)) return null;
+
+            // 优先 Lot1x1 / Lot_1x1 / Lot1×1_1 等同尺寸（有子节点的美术优先）
+            string bestPath = null;
+            string artPath = null;
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string p = AssetDatabase.GUIDToAssetPath(guids[i]);
+                string file = Path.GetFileNameWithoutExtension(p);
+                if (!CityMapTilesLotMatch(file, sizeKey)) continue;
+                if (bestPath == null) bestPath = p;
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(p);
+                if (go != null && go.transform.childCount > 0)
+                {
+                    artPath = p;
+                    break;
+                }
+            }
+            return artPath != null ? artPath : bestPath;
+        }
+
+        static string LotSizeKey(CityLotSize size)
+        {
+            switch (size)
+            {
+                case CityLotSize.Lot2x1: return "2x1";
+                case CityLotSize.Lot1x2: return "1x2";
+                case CityLotSize.Lot2x2: return "2x2";
+                case CityLotSize.Lot3x1: return "3x1";
+                case CityLotSize.Lot1x3: return "1x3";
+                case CityLotSize.Lot1x1: return "1x1";
+                default: return "1x1";
+            }
+        }
+
+        static bool CityMapTilesLotMatch(string fileName, string sizeKey)
+        {
+            if (string.IsNullOrEmpty(fileName)) return false;
+            // 复用 CityMapTiles 的命名规则太重，这里简易匹配
+            string n = fileName.ToLowerInvariant()
+                .Replace("_", "").Replace("-", "").Replace(" ", "")
+                .Replace("×", "x").Replace("✕", "x");
+            string want = "lot" + sizeKey.ToLowerInvariant();
+            if (n == want) return true;
+            if (!n.StartsWith(want)) return false;
+            for (int i = want.Length; i < n.Length; i++)
+            {
+                if (!char.IsDigit(n[i])) return false;
+            }
+            return true;
         }
 
         /// <summary>无弹窗刷新 Catalog；返回收录数量，空目录且写了纯色占位时返回 -1。</summary>

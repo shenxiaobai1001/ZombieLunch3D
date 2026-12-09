@@ -645,12 +645,12 @@ GameObject:
   m_Component:
   - component: {fileID: 3058399530873826565}
   - component: {fileID: 562139513330097116}
-  - component: {fileID: 1402729528955091866}
   - component: {fileID: 8504163917968111521}
   - component: {fileID: 7640786749862472864}
   - component: {fileID: 5108399530873826504}
   - component: {fileID: 6108399530873826501}
   - component: {fileID: 2326149835445133413}
+  - component: {fileID: 1200268380105146783}
   m_Layer: 15
   m_Name: Player2D
   m_TagString: Player
@@ -709,41 +709,6 @@ Rigidbody2D:
   m_SleepingMode: 1
   m_CollisionDetection: 1
   m_Constraints: 4
---- !u!58 &1402729528955091866
-CircleCollider2D:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3226731236304822373}
-  m_Enabled: 1
-  m_Density: 1
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_ForceSendLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ForceReceiveLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ContactCaptureLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_CallbackLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_IsTrigger: 0
-  m_UsedByEffector: 0
-  m_UsedByComposite: 0
-  m_Offset: {x: 0, y: 2.05}
-  serializedVersion: 2
-  m_Radius: 1.23
 --- !u!114 &8504163917968111521
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -850,6 +815,41 @@ MonoBehaviour:
   VerticalAxis: Vertical
   InteractKey: 102
   EnterSearchRange: 3.5
+--- !u!70 &1200268380105146783
+CapsuleCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3226731236304822373}
+  m_Enabled: 1
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 0
+  m_UsedByEffector: 0
+  m_UsedByComposite: 0
+  m_Offset: {x: 0, y: -0.03}
+  m_Size: {x: 2.5, y: 4.75}
+  m_Direction: 0
 --- !u!1 &3360947046432506370
 GameObject:
   m_ObjectHideFlags: 0
