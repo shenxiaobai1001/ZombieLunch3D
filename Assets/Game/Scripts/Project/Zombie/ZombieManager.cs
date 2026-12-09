@@ -31,14 +31,48 @@ namespace Game.Zombie
         public GameObject PrefabBoss;
 
         [Header("容量")]
-        public int MaxZombies = 4096;
-        public int PoolPreloadPerType = 64;
+        public int MaxZombies = 8192;
+        public int PoolPreloadPerType = 256;
 
-        [Header("开局散落")]
+        [Header("开局散落 / 人口（探索向：全图待机，靠近才追）")]
         public bool ScatterOnStart = true;
-        public int ScatterCount = 120;
-        public ZombieType ScatterType = ZombieType.Normal;
-        public float ScatterRoadSampleRadius = 80f;
+        [Tooltip("开局在全图马路散落数量（不含僵王）；实际会按群生成，可能略超")]
+        public int ScatterCount = 4800;
+        public float ScatterRoadSampleRadius = 9999f;
+        [Tooltip("全图僵尸下限；不足时只在远离玩家处补，绝不围着玩家刷")]
+        public int TargetPopulation = 4400;
+        [Tooltip("生成时距玩家的最小距离，避免开局就踩进追击圈")]
+        public float SpawnMinPlayerDistance = 28f;
+        [Tooltip("补散落时距玩家更远的最小距离")]
+        public float RefillMinPlayerDistance = 55f;
+        public float PopulationMaintainInterval = 2.5f;
+        [Tooltip("每次全图补散落最多几只（按群补，仍遵守每群下限）")]
+        public int MaintainSpawnPerTick = 80;
+        [Tooltip("短街一群下限")]
+        public int PackSizeMin = 10;
+        [Tooltip("最长街一群上限（沿街散开，不堆一坨）")]
+        public int PackSizeMax = 28;
+        [Tooltip("成员相对路点的小抖动")]
+        public float PackSpreadX = 2.2f;
+        [Tooltip("成员相对路点的小抖动")]
+        public float PackSpreadY = 2.6f;
+        [Tooltip("街道分段格子边长（按路点聚成一段街）")]
+        public float StreetCellSize = 36f;
+        [Tooltip("短于该长度（世界单位）按最少只数")]
+        public float ShortStreetLength = 18f;
+        [Tooltip("长于该长度按最多只数，中间线性插值")]
+        public float LongStreetLength = 96f;
+        [Tooltip("开局仅普通僵尸的秒数")]
+        public float EarlyNormalOnlySeconds = 180f;
+        [Tooltip("后期普通僵尸权重占比（约 80%）")]
+        [Range(0.5f, 0.95f)]
+        public float LateNormalWeightFrac = 0.8f;
+
+        [Header("僵王博士定时刷新")]
+        public bool EnableBossTimer = true;
+        [Tooltip("间隔秒数，默认 10 分钟")]
+        public float BossIntervalSeconds = 600f;
+        public float BossSpawnPreferRadius = 36f;
 
         [Header("AI / 间距（对标尸潮：能看见身子）")]
         [Tooltip("重叠推开强度（速度分离）")]
@@ -247,6 +281,10 @@ namespace Game.Zombie
         float _nearPhysicsRangeSq;
         float _activeSimRangeSq;
         float _nextAttackSfxTime;
+        float _nextMaintainTime;
+        float _nextBossTime;
+        float _runStartTime;
+        List<Vector2> _cachedAllRoads;
         float _nextGroanTime;
         float _groanBudgetWindow;
         int _groansThisSecond;
@@ -366,6 +404,9 @@ namespace Game.Zombie
             ResolvePlayer();
             EnsurePrefabs();
             PreloadPools();
+            _runStartTime = Time.time;
+            _nextMaintainTime = Time.time + 1f;
+            _nextBossTime = Time.time + Mathf.Max(30f, BossIntervalSeconds);
 
             if (ScatterOnStart)
                 StartCoroutine(ScatterWhenReady());
@@ -376,12 +417,15 @@ namespace Game.Zombie
             // 等城市马路生成
             yield return null;
             yield return null;
-            ScatterOnRoads(ScatterCount, ScatterType, ScatterRoadSampleRadius);
+            ScatterAmbientOnRoads(ScatterCount, ScatterRoadSampleRadius, SpawnMinPlayerDistance);
         }
 
         void Update()
         {
             if (Player == null) ResolvePlayer();
+            TickBossTimer();
+            TickPopulationMaintain();
+
             if (Player == null || _active.Count == 0) return;
 
             float dt = Time.deltaTime;
@@ -403,6 +447,299 @@ namespace Game.Zombie
             // 建筑/车推出后再保证不盖住玩家（否则会被挤回中心）
             ResolvePlayerSeparation(playerPos, dt);
             SyncAgents();
+        }
+
+        void TickBossTimer()
+        {
+            if (!EnableBossTimer || Player == null) return;
+            if (Time.time < _nextBossTime) return;
+            _nextBossTime = Time.time + Mathf.Max(60f, BossIntervalSeconds);
+
+            EnsurePrefabs();
+            PreloadPools();
+            int idx = SpawnOneNearPlayer(ZombieType.Boss, BossSpawnPreferRadius);
+            if (idx < 0)
+            {
+                // 附近刷不出就全图路点随便落一只
+                var roads = CollectRoadPoints(Player.position, Mathf.Max(80f, ScatterRoadSampleRadius));
+                if (roads.Count > 0)
+                    idx = SpawnAt(ZombieType.Boss, roads[Random.Range(0, roads.Count)]);
+            }
+
+            if (idx >= 0)
+                Game.UI.UIGameHit.Show("僵王博士来袭", 3f);
+        }
+
+        void TickPopulationMaintain()
+        {
+            // 探索向：不在玩家身边刷怪；只在全图偏少时，到远处马路补待机僵尸群
+            if (Player == null) return;
+            if (Time.time < _nextMaintainTime) return;
+            _nextMaintainTime = Time.time + Mathf.Max(1f, PopulationMaintainInterval);
+            if (_active.Count >= TargetPopulation) return;
+
+            EnsurePrefabs();
+            PreloadPools();
+            int deficit = TargetPopulation - _active.Count;
+            int need = Mathf.Max(PackSizeMin, Mathf.Min(Mathf.Max(PackSizeMin, MaintainSpawnPerTick), deficit));
+            // 不足一群预算时仍补满一群（宁多勿少）
+            if (deficit > 0 && deficit < PackSizeMin)
+                need = PackSizeMin;
+            ScatterAmbientOnRoads(need, ScatterRoadSampleRadius, Mathf.Max(SpawnMinPlayerDistance, RefillMinPlayerDistance));
+        }
+
+        List<Vector2> GetAllRoadPointsCached()
+        {
+            if (_cachedAllRoads != null && _cachedAllRoads.Count > 0)
+                return _cachedAllRoads;
+            _cachedAllRoads = CollectRoadPoints(Vector3.zero, 99999f);
+            return _cachedAllRoads;
+        }
+
+        sealed class StreetSpawnSite
+        {
+            public Vector2 Anchor;
+            public List<Vector2> Samples;
+            public float Length;
+            public int Quota;
+            public int Spawned;
+        }
+
+        /// <summary>全图马路按街道长度配额散落：短街少、长街多，沿路点散开。</summary>
+        public int ScatterAmbientOnRoads(int count, float sampleRadius, float minPlayerDist = -1f)
+        {
+            ResolvePlayer();
+            EnsurePrefabs();
+            PreloadPools();
+            if (count <= 0) return 0;
+
+            Vector2 playerPos = Player != null ? (Vector2)Player.position : Vector2.zero;
+            float avoidR = minPlayerDist >= 0f ? minPlayerDist : SpawnMinPlayerDistance;
+            float avoidR2 = avoidR * avoidR;
+
+            List<Vector2> roads;
+            if (sampleRadius >= 2000f)
+                roads = GetAllRoadPointsCached();
+            else
+            {
+                roads = CollectRoadPoints(playerPos, Mathf.Max(40f, sampleRadius));
+                if (roads.Count == 0)
+                    roads = GetAllRoadPointsCached();
+            }
+            if (roads.Count == 0) return 0;
+
+            var sites = BuildStreetSpawnSites(roads, playerPos, avoidR2);
+            if (sites.Count == 0) return 0;
+
+            // 先按长度配额刷一遍；短街只刷一次配额，不会叠成尸山
+            ShuffleSites(sites);
+            float jitterX = Mathf.Max(0.6f, PackSpreadX);
+            float jitterY = Mathf.Max(0.6f, PackSpreadY);
+            float memberSx = Mathf.Max(1.0f, Mathf.Min(SpawnSpacingX, SeparationSpacingX + 0.2f));
+            float memberSy = Mathf.Max(1.0f, Mathf.Min(SpawnSpacingY, SeparationSpacingY + 0.25f));
+
+            int spawned = 0;
+            for (int i = 0; i < sites.Count && spawned < count && _free.Count > 0; i++)
+            {
+                var site = sites[i];
+                int want = site.Quota;
+                int remain = count - spawned;
+                if (remain < PackSizeMin && remain > 0)
+                    want = Mathf.Min(site.Quota, PackSizeMin);
+                else
+                    want = Mathf.Min(want, Mathf.Max(0, remain));
+                if (want <= 0) continue;
+
+                int got = SpawnAlongStreet(site, want, playerPos, avoidR2, jitterX, jitterY, memberSx, memberSy);
+                site.Spawned += got;
+                spawned += got;
+            }
+
+            // 预算还有剩：只补给更长的街，且每条街最多再加一小节，绝不往短街堆
+            if (spawned < count && _free.Count > 0)
+            {
+                sites.Sort((a, b) => b.Length.CompareTo(a.Length));
+                int packMin = Mathf.Max(1, PackSizeMin);
+                for (int pass = 0; pass < 2 && spawned < count && _free.Count > 0; pass++)
+                {
+                    for (int i = 0; i < sites.Count && spawned < count && _free.Count > 0; i++)
+                    {
+                        var site = sites[i];
+                        // 短街不再加；长街且当前密度未超配额太多才加
+                        if (site.Length < (ShortStreetLength + LongStreetLength) * 0.45f) continue;
+                        if (site.Spawned >= site.Quota + packMin) continue;
+                        int extra = Mathf.Min(packMin, count - spawned);
+                        if (extra <= 0) break;
+                        int got = SpawnAlongStreet(site, extra, playerPos, avoidR2, jitterX, jitterY, memberSx, memberSy);
+                        site.Spawned += got;
+                        spawned += got;
+                    }
+                }
+            }
+
+            return spawned;
+        }
+
+        static void ShuffleSites(List<StreetSpawnSite> sites)
+        {
+            for (int i = sites.Count - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                (sites[i], sites[j]) = (sites[j], sites[i]);
+            }
+        }
+
+        List<StreetSpawnSite> BuildStreetSpawnSites(List<Vector2> roads, Vector2 playerPos, float avoidR2)
+        {
+            float cell = Mathf.Max(16f, StreetCellSize);
+            var buckets = new Dictionary<long, List<Vector2>>(256);
+            for (int i = 0; i < roads.Count; i++)
+            {
+                var p = roads[i];
+                if (Player != null && (p - playerPos).sqrMagnitude < avoidR2)
+                    continue;
+                int cx = Mathf.FloorToInt(p.x / cell);
+                int cy = Mathf.FloorToInt(p.y / cell);
+                long key = ((long)cx << 32) ^ (uint)cy;
+                if (!buckets.TryGetValue(key, out var list))
+                {
+                    list = new List<Vector2>(8);
+                    buckets[key] = list;
+                }
+                list.Add(p);
+            }
+
+            int packMin = Mathf.Max(1, PackSizeMin);
+            int packMax = Mathf.Max(packMin, PackSizeMax);
+            float shortLen = Mathf.Max(8f, ShortStreetLength);
+            float longLen = Mathf.Max(shortLen + 1f, LongStreetLength);
+
+            var sites = new List<StreetSpawnSite>(buckets.Count);
+            foreach (var kv in buckets)
+            {
+                var samples = kv.Value;
+                if (samples == null || samples.Count == 0) continue;
+
+                float minX = samples[0].x, maxX = samples[0].x;
+                float minY = samples[0].y, maxY = samples[0].y;
+                Vector2 sum = Vector2.zero;
+                for (int i = 0; i < samples.Count; i++)
+                {
+                    var p = samples[i];
+                    sum += p;
+                    if (p.x < minX) minX = p.x;
+                    if (p.x > maxX) maxX = p.x;
+                    if (p.y < minY) minY = p.y;
+                    if (p.y > maxY) maxY = p.y;
+                }
+
+                float length = Mathf.Max(maxX - minX, maxY - minY);
+                // 路点少时用点距估算，避免十字路口被当成很长
+                float byCount = samples.Count * (CityMapMetrics.RoadWidth * 0.85f);
+                length = Mathf.Max(length, Mathf.Min(byCount, cell));
+
+                float t = Mathf.InverseLerp(shortLen, longLen, length);
+                int quota = Mathf.RoundToInt(Mathf.Lerp(packMin, packMax, t));
+                // 极短巷：最多下限；略加随机但不突破按长度算出的档
+                int jitter = Random.Range(0, 2);
+                quota = Mathf.Clamp(quota + jitter, packMin, packMax);
+
+                sites.Add(new StreetSpawnSite
+                {
+                    Anchor = sum / samples.Count,
+                    Samples = samples,
+                    Length = length,
+                    Quota = quota,
+                    Spawned = 0
+                });
+            }
+
+            if (sites.Count == 0 && roads.Count > 0)
+            {
+                // 玩家避让导致空：退回随机短配额抽样
+                var fallback = new List<Vector2>(8);
+                int take = Mathf.Min(roads.Count, 8);
+                for (int i = 0; i < take; i++)
+                    fallback.Add(roads[Random.Range(0, roads.Count)]);
+                sites.Add(new StreetSpawnSite
+                {
+                    Anchor = fallback[0],
+                    Samples = fallback,
+                    Length = shortLen,
+                    Quota = packMin,
+                    Spawned = 0
+                });
+            }
+            return sites;
+        }
+
+        int SpawnAlongStreet(
+            StreetSpawnSite site, int packSize, Vector2 playerPos, float avoidR2,
+            float jitterX, float jitterY, float memberSx, float memberSy)
+        {
+            if (site == null || packSize <= 0 || _free.Count == 0) return 0;
+            var samples = site.Samples;
+            if (samples == null || samples.Count == 0) return 0;
+
+            int spawned = 0;
+            // 沿路点均匀取位，长街自然拉开，短街也不会叠尸山
+            for (int n = 0; n < packSize; n++)
+            {
+                if (_free.Count == 0) break;
+                var type = PickAmbientType();
+                if (GetPrefab(type) == null) continue;
+                float body = GetStats(type).Radius;
+                float clearR = SpawnClearRadius(body);
+
+                int sampleIndex = samples.Count == 1
+                    ? 0
+                    : Mathf.Clamp(Mathf.RoundToInt((n + 0.5f) * (samples.Count - 1) / (float)packSize), 0, samples.Count - 1);
+
+                bool placed = false;
+                for (int attempt = 0; attempt < 24; attempt++)
+                {
+                    var basePos = samples[(sampleIndex + attempt) % samples.Count];
+                    float jMul = attempt < 6 ? 0.35f : 0.7f;
+                    var pos = basePos + new Vector2(
+                        Random.Range(-jitterX, jitterX),
+                        Random.Range(-jitterY, jitterY)) * jMul;
+                    if (Player != null && (pos - playerPos).sqrMagnitude < avoidR2) continue;
+                    if (IsOccupiedRect(pos, memberSx * 0.8f, memberSy * 0.8f)) continue;
+                    if (OverlapsBuilding(pos, clearR)) continue;
+                    if (SpawnAt(type, pos) < 0) continue;
+                    spawned++;
+                    placed = true;
+                    break;
+                }
+                // 占位失败就跳过，绝不强行堆回锚点
+                if (!placed) continue;
+            }
+            return spawned;
+        }
+
+        ZombieType PickAmbientType()
+        {
+            float elapsed = Time.time - _runStartTime;
+            // 前 N 分钟：只刷普通
+            if (elapsed < Mathf.Max(0f, EarlyNormalOnlySeconds))
+                return ZombieType.Normal;
+
+            // 之后：普通约占 80%，其余分给高级（巨人/冰车更稀）
+            float normalFrac = Mathf.Clamp(LateNormalWeightFrac, 0.5f, 0.95f);
+            int normalW = Mathf.RoundToInt(normalFrac * 100f);
+            int rest = 100 - normalW;
+            // Allstar : Ball : Giant : Icecar ≈ 40:30:15:15 of remainder
+            int wAllstar = Mathf.Max(1, Mathf.RoundToInt(rest * 0.40f));
+            int wBall = Mathf.Max(1, Mathf.RoundToInt(rest * 0.30f));
+            int wGiant = Mathf.Max(1, Mathf.RoundToInt(rest * 0.15f));
+            int wIcecar = Mathf.Max(1, rest - wAllstar - wBall - wGiant);
+
+            int roll = Random.Range(0, normalW + wAllstar + wBall + wGiant + wIcecar);
+            if ((roll -= normalW) < 0) return ZombieType.Normal;
+            if ((roll -= wAllstar) < 0) return ZombieType.Allstar;
+            if ((roll -= wBall) < 0) return ZombieType.Ball;
+            if ((roll -= wGiant) < 0) return ZombieType.Giant;
+            return ZombieType.Icecar;
         }
 
         void ResolvePlayer()
@@ -1421,8 +1758,8 @@ namespace Game.Zombie
 
                 if (!s.Aggroed)
                 {
-                    // 进屏可见 或 进入索敌距离 → 开战；避免「看得见却呆站」
-                    if (!onScreen && distSq > chaseSq)
+                    // 探索向：只有玩家进入该怪追击范围才开战；屏内远处也待机
+                    if (distSq > chaseSq)
                     {
                         s.State = ZombieState.Idle;
                         s.Vel = Vector2.zero;

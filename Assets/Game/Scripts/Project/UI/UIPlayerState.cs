@@ -6,15 +6,21 @@ namespace Game.UI
 {
     /// <summary>
     /// 显示玩家血量 / 饥饿 / 子弹 / 汽油 / 阳光。
-    /// 节点约定：Hp、Food、Bullet、Gasoline 下各有 Slider；也可为 food / food (1..3)。
+    /// 血量、饥饿仍用 Slider；弹药、汽油用数量文本（tx_ammo / tx_gasoline）。
     /// </summary>
     public sealed class UIPlayerState : MonoBehaviour
     {
         public static UIPlayerState Instance { get; private set; }
 
-        [Header("滑条（可空，自动查找）")]
+        [Header("滑条（血量/饥饿）")]
         public Slider HpSlider;
         public Slider FoodSlider;
+
+        [Header("数量文本（弹药/汽油）")]
+        public Text AmmoText;
+        public Text GasolineText;
+
+        [Header("兼容旧绑定（可空）")]
         public Slider BulletSlider;
         public Slider GasolineSlider;
 
@@ -60,14 +66,22 @@ namespace Game.UI
                 HpSlider = FindSlider("Hp") ?? FindSlider("food");
             if (FoodSlider == null)
                 FoodSlider = FindSlider("Food") ?? FindSlider("food (1)");
+
+            if (AmmoText == null)
+                AmmoText = FindText("tx_ammo");
+            if (GasolineText == null)
+                GasolineText = FindText("tx_gasoline");
+
+            // 旧滑条若还在，关掉以免挡数量文本
             if (BulletSlider == null)
                 BulletSlider = FindSlider("Bullet") ?? FindSlider("food (2)");
             if (GasolineSlider == null)
                 GasolineSlider = FindSlider("Gasoline")
                                 ?? FindSlider("Gas")
                                 ?? FindSlider("food (3)")
-                                ?? FindSlider("Slider Blue")
                                 ?? FindNthPlayerStateSlider(3);
+            HideSliderVisual(BulletSlider);
+            HideSliderVisual(GasolineSlider);
 
             if (SunText == null)
             {
@@ -86,6 +100,27 @@ namespace Game.UI
                         ?? transform.Find("V_Group/SunState/IconBox");
                 if (t != null) SunIcon = t as RectTransform;
             }
+        }
+
+        Text FindText(string rootName)
+        {
+            var root = transform.Find(rootName);
+            if (root == null)
+            {
+                var ps = transform.Find("PlayerState");
+                if (ps != null) root = ps.Find(rootName);
+            }
+            if (root == null)
+            {
+                var all = GetComponentsInChildren<Text>(true);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i] != null && all[i].name == rootName)
+                        return all[i];
+                }
+                return null;
+            }
+            return root.GetComponent<Text>() ?? root.GetComponentInChildren<Text>(true);
         }
 
         Slider FindSlider(string rootName)
@@ -114,6 +149,17 @@ namespace Game.UI
             return sliders[index];
         }
 
+        static void HideSliderVisual(Slider slider)
+        {
+            if (slider == null) return;
+            // 保留节点（布局），只关显示
+            var cg = slider.GetComponent<CanvasGroup>();
+            if (cg == null) cg = slider.gameObject.AddComponent<CanvasGroup>();
+            cg.alpha = 0f;
+            cg.blocksRaycasts = false;
+            cg.interactable = false;
+        }
+
         public void Refresh()
         {
             ResolveRefs();
@@ -123,8 +169,12 @@ namespace Game.UI
 
             SetSliderNormalized(HpSlider, Stats.Hp01);
             SetSliderNormalized(FoodSlider, Stats.Food01);
-            SetSliderNormalized(BulletSlider, Stats.Ammo01);
-            SetSliderNormalized(GasolineSlider, Stats.Gasoline01);
+
+            if (AmmoText != null)
+                AmmoText.text = Stats.Ammo.ToString();
+            if (GasolineText != null)
+                GasolineText.text = Mathf.CeilToInt(Stats.Gasoline).ToString();
+
             if (SunText != null) SunText.text = $"X{Stats.Sun}";
         }
 

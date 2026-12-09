@@ -66,12 +66,22 @@ namespace Game.UI
 
         public static void Show(string message)
         {
+            Show(message, null);
+        }
+
+        public static void Show(string message, Color? color)
+        {
             Ensure();
             if (Instance != null)
-                Instance.Play(message);
+                Instance.Play(message, color);
         }
 
         public void Play(string message)
+        {
+            Play(message, null);
+        }
+
+        public void Play(string message, Color? color)
         {
             ResolveText();
             if (TipText == null) return;
@@ -80,7 +90,7 @@ namespace Game.UI
             _seq?.Kill();
             TipText.gameObject.SetActive(true);
             TipText.text = message ?? string.Empty;
-            TipText.color = _baseColor;
+            TipText.color = color ?? _baseColor;
             _textRect.anchoredPosition = _baseAnchoredPos;
             if (_canvasGroup != null) _canvasGroup.alpha = 1f;
 

@@ -8,7 +8,7 @@
     "BuildPipeline": "EditorSimulateBuildPipeline",
     "PackageName": "DefaultPackage",
     "PackageVersion": "Simulate",
-    "PackageNote": "2026/12/8 19:30:52",
+    "PackageNote": "2026/12/9 16:52:33",
     "AssetList": [
         {
             "Address": "",
@@ -532,6 +532,14 @@
         },
         {
             "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Media/Game/发动引擎.mp3",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 1,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
             "AssetPath": "Assets/Game/Resources_moved/Media/Game/手枪.mp3",
             "AssetGUID": "",
             "AssetTags": [],
@@ -557,6 +565,22 @@
         {
             "Address": "",
             "AssetPath": "Assets/Game/Resources_moved/Media/Game/挥舞.mp3",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 1,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Media/Game/汽车空转.mp3",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 1,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Media/Game/行驶.mp3",
             "AssetGUID": "",
             "AssetTags": [],
             "BundleID": 1,
@@ -1652,6 +1676,14 @@
         },
         {
             "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/UIGameHit.prefab",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 33,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/UIGameSettings.prefab",
             "AssetGUID": "",
             "AssetTags": [],
@@ -1724,6 +1756,14 @@
         },
         {
             "Address": "",
+            "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/UITime.prefab",
+            "AssetGUID": "",
+            "AssetTags": [],
+            "BundleID": 33,
+            "DependBundleIDs": []
+        },
+        {
+            "Address": "",
             "AssetPath": "Assets/Game/Resources_moved/Prefabs/UI/UIWeapon.prefab",
             "AssetGUID": "",
             "AssetTags": [],
@@ -1779,7 +1819,7 @@
             "UnityCRC": 0,
             "FileHash": "88a80a5aa7afeba000b1d92e6995cb3d",
             "FileCRC": "00000000",
-            "FileSize": 133637,
+            "FileSize": 496191,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
@@ -2079,7 +2119,7 @@
             "UnityCRC": 0,
             "FileHash": "1b6f10e820fa1a72232100a61111354c",
             "FileCRC": "00000000",
-            "FileSize": 461596,
+            "FileSize": 459644,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
@@ -2099,7 +2139,7 @@
             "UnityCRC": 0,
             "FileHash": "e9b7420b739b4b8c7cd032b759618a12",
             "FileCRC": "00000000",
-            "FileSize": 256523,
+            "FileSize": 258798,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []
@@ -2109,7 +2149,7 @@
             "UnityCRC": 0,
             "FileHash": "fcfd4f52d0cf59142bda88f7c05b6872",
             "FileCRC": "00000000",
-            "FileSize": 106686,
+            "FileSize": 124137,
             "Encrypted": false,
             "Tags": [],
             "DependBundleIDs": []

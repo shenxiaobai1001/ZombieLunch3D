@@ -117,7 +117,14 @@ namespace Game.Player2D
             UICard.Ensure();
             UIHit.Ensure();
             UIHitItem.Ensure();
+            UIGameHit.Ensure();
+            UITime.Ensure();
             CityMap.IndoorOutdoorManager.Ensure();
+
+            // 死亡重开等路径若黑幕仍合拢，进 Main 后拉开
+            var curtains = SceneCurtainTransition.Instance;
+            if (curtains != null && curtains.IsClosed && !curtains.IsBusy)
+                curtains.StartCoroutine(curtains.PlayOpen());
         }
 
         void DisableRedundantRootParts()

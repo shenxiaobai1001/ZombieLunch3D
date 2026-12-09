@@ -1,6 +1,5 @@
 #if UNITY_EDITOR
 using Game.CityMap;
-using TMPro;
 using UnityEditor;
 using UnityEngine;
 
@@ -130,25 +129,26 @@ namespace Game.Player2D.Editor
 
                 var nameGo = new GameObject("NameLabel");
                 nameGo.transform.SetParent(root.transform, false);
-                nameGo.transform.localPosition = new Vector3(0f, 1.15f, 0f);
-                nameGo.transform.localScale = new Vector3(0.4f, 0.4f, 0.4f);
+                nameGo.transform.localPosition = new Vector3(0f, 3.88f, 0f);
+                nameGo.transform.localScale = Vector3.one;
 
-                var tmp = nameGo.AddComponent<TextMeshPro>();
-                tmp.text = "Player";
-                tmp.alignment = TextAlignmentOptions.Center;
-                tmp.fontSize = 6f;
-                tmp.color = Color.white;
-                tmp.sortingOrder = CityMapSorting.OrderPlayer + 10;
+                var tm = nameGo.AddComponent<TextMesh>();
+                tm.text = "Player";
+                tm.anchor = TextAnchor.MiddleCenter;
+                tm.alignment = TextAlignment.Center;
+                tm.characterSize = 0.12f;
+                tm.fontSize = 48;
+                tm.color = Color.white;
 
-                var tmpRenderer = nameGo.GetComponent<MeshRenderer>();
-                if (tmpRenderer != null)
+                var tmRenderer = nameGo.GetComponent<MeshRenderer>();
+                if (tmRenderer != null)
                 {
-                    tmpRenderer.sortingLayerName = CityMapSorting.LayerCharacter;
-                    tmpRenderer.sortingOrder = CityMapSorting.OrderPlayer + 10;
+                    tmRenderer.sortingLayerName = CityMapSorting.LayerCharacter;
+                    tmRenderer.sortingOrder = CityMapSorting.OrderPlayer + 10;
                 }
 
                 var nameLabel = root.AddComponent<PlayerNameLabel>();
-                nameLabel.Label = tmp;
+                nameLabel.Label = tm;
                 nameLabel.DisplayName = "Player";
                 nameLabel.Offset = nameGo.transform.localPosition;
                 nameLabel.FaceCamera = true;

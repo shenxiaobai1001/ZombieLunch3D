@@ -56,13 +56,15 @@ namespace Game.CityMap
         public int PregenAheadCells = 2;
         public int UnloadRadiusCells = 6;
 
-        [Header("FixedWrap 可视裁剪")]
+        [Header("FixedWrap 可视裁剪 / 环绕")]
         [Tooltip("固定大地图只激活玩家视野附近的地块/马路，避免整图常驻渲染")]
         public bool CullFixedMapByProximity = true;
         [Tooltip("相对相机视野额外保留的边距（世界单位），防露边")]
         public float FixedCullPadding = 28f;
         [Tooltip("玩家移动超过该距离才重算一次裁剪")]
         public float FixedCullMoveThreshold = 4f;
+        [Tooltip("接近边界时，对侧衔接条带的额外缓冲（传给 WrapDriver.LeadPadding）")]
+        public float WrapLeadPadding = 40f;
 
         [Header("尺寸权重覆盖（小于 0 则用 Library）")]
         public float OverrideWeight1x1 = -1f;
@@ -376,6 +378,13 @@ namespace Game.CityMap
             _wrapDriver = go.GetComponent<CityMapWrapDriver>();
             if (_wrapDriver == null) _wrapDriver = go.AddComponent<CityMapWrapDriver>();
             _wrapDriver.Configure(Player, _fixedMapRoot, info);
+            _wrapDriver.LeadPadding = Mathf.Max(FixedCullPadding, WrapLeadPadding);
+            _wrapDriver.OnWrapped = () =>
+            {
+                // 硬环绕后刷新裁剪，并重绑衔接目标本地坐标
+                CacheFixedCullTargets();
+                UpdateFixedMapCulling(force: true);
+            };
 
             // 未指定 PlayerStartPos 时，落到地图中心附近马路
             if (placePlayerIfNoMarker && info != null)
@@ -430,6 +439,8 @@ namespace Game.CityMap
             }
 
             _fixedCullReady = _fixedCullTargets.Count > 0;
+            if (_wrapDriver != null)
+                _wrapDriver.SetSeamTargets(_fixedCullTargets);
         }
 
         void UpdateFixedMapCulling(bool force = false)
@@ -444,12 +455,21 @@ namespace Game.CityMap
 
             GetViewRect(pos, out float minX, out float maxX, out float minY, out float maxY);
 
+            // 环形：接近边界时对侧地块按 ±MapSize 别名也算可见（衔接偏移前就能点亮）
+            float mapW = 0f, mapH = 0f;
+            bool wrapCull = _wrapDriver != null;
+            if (wrapCull)
+            {
+                mapW = _wrapDriver.MapSize.x;
+                mapH = _wrapDriver.MapSize.y;
+                if (mapW < 1f || mapH < 1f) wrapCull = false;
+            }
+
             for (int i = 0; i < _fixedCullTargets.Count; i++)
             {
                 var t = _fixedCullTargets[i];
                 if (t == null) continue;
 
-                // 用地块根位置 + 最大占地估算；马路用略小的半宽
                 float half = CityMapMetrics.UnitMeters * 1.6f;
                 var lot = t.GetComponent<CityLotInstance>();
                 if (lot != null)
@@ -459,11 +479,31 @@ namespace Game.CityMap
                 }
 
                 Vector3 p = t.position;
-                bool visible = p.x + half >= minX && p.x - half <= maxX
-                               && p.y + half >= minY && p.y - half <= maxY;
+                bool visible = IntersectsView(p, half, minX, maxX, minY, maxY);
+                if (!visible && wrapCull)
+                {
+                    for (int ox = -1; ox <= 1 && !visible; ox++)
+                    for (int oy = -1; oy <= 1; oy++)
+                    {
+                        if (ox == 0 && oy == 0) continue;
+                        var alias = p + new Vector3(ox * mapW, oy * mapH, 0f);
+                        if (IntersectsView(alias, half, minX, maxX, minY, maxY))
+                        {
+                            visible = true;
+                            break;
+                        }
+                    }
+                }
+
                 if (t.gameObject.activeSelf != visible)
                     t.gameObject.SetActive(visible);
             }
+        }
+
+        static bool IntersectsView(Vector3 p, float half, float minX, float maxX, float minY, float maxY)
+        {
+            return p.x + half >= minX && p.x - half <= maxX
+                   && p.y + half >= minY && p.y - half <= maxY;
         }
 
         void GetViewRect(Vector3 center, out float minX, out float maxX, out float minY, out float maxY)

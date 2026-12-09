@@ -67,7 +67,7 @@ namespace Game.Scripts.Main
             package = MainPackage;
             packageName = mainPackageName;
 
-            // InitScence → StartScence（开始界面占位，当前会再自动进 Main）
+            // InitScence → StartScence（开始界面：点开始再进 Main）
             yield return OnStartLoadStartScene();
         }
 

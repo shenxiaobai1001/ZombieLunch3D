@@ -20,6 +20,11 @@ namespace Game.Item
         public float Amount = 25f;
         public float MagnetRadius = 1.4f;
 
+        public static readonly Color ColorMedicine = new Color(1f, 0.25f, 0.25f, 1f);
+        public static readonly Color ColorAmmo = new Color(0.3f, 0.95f, 0.35f, 1f);
+        public static readonly Color ColorFood = new Color(1f, 0.9f, 0.2f, 1f);
+        public static readonly Color ColorGasoline = new Color(0.3f, 0.65f, 1f, 1f);
+
         bool _taken;
 
         public static WorldItemPickup Ensure(GameObject go, WorldItemKind kind, float amount)
@@ -74,29 +79,49 @@ namespace Game.Item
             _taken = true;
 
             string tip;
+            Color color;
             switch (Kind)
             {
                 case WorldItemKind.Gasoline:
-                    stats.AddGasoline(Amount);
-                    tip = "拾取汽油";
+                {
+                    float gas = Mathf.Max(0f, Amount);
+                    stats.AddGasoline(gas);
+                    tip = $"汽油+{Mathf.RoundToInt(gas)}";
+                    color = ColorGasoline;
                     break;
+                }
                 case WorldItemKind.Ammo:
-                    stats.AddAmmo(Mathf.Max(1, Mathf.RoundToInt(Amount)));
-                    tip = "拾取弹药";
+                {
+                    // 随机数量；若生成时已写入 Amount 则以其为中心抖动，否则默认区间
+                    int gained = Amount > 0.5f
+                        ? Mathf.Max(1, Mathf.RoundToInt(Amount * Random.Range(0.7f, 1.35f)))
+                        : Random.Range(12, 36);
+                    stats.AddAmmo(gained);
+                    tip = $"弹药+{gained}";
+                    color = ColorAmmo;
                     break;
+                }
                 case WorldItemKind.Medicine:
+                {
                     // Amount = 恢复最大生命的百分比（20 / 40）
-                    float heal = stats.MaxHp * (Mathf.Clamp(Amount, 0f, 100f) / 100f);
+                    float pct = Mathf.Clamp(Amount, 0f, 100f);
+                    float heal = stats.MaxHp * (pct / 100f);
                     stats.Heal(heal);
-                    tip = "拾取药品";
+                    tip = $"恢复{Mathf.RoundToInt(pct)}%生命";
+                    color = ColorMedicine;
                     break;
+                }
                 default:
-                    stats.AddFood(Amount);
-                    tip = "拾取食物";
+                {
+                    float food = Mathf.Max(0f, Amount);
+                    stats.AddFood(food);
+                    tip = $"恢复{Mathf.RoundToInt(food)}饥饿";
+                    color = ColorFood;
                     break;
+                }
             }
 
-            UIHitItem.Show(tip);
+            UIHitItem.Show(tip, color);
             Destroy(gameObject);
         }
     }

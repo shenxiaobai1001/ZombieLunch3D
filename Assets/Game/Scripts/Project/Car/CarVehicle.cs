@@ -49,6 +49,15 @@ namespace Game.Car
         [Tooltip("持续重叠时每秒硬挤开距离")]
         public float PushSeparateSpeed = 14f;
 
+        [Header("音效")]
+        public bool EnableSfx = true;
+        [Tooltip("上车时播放（一次性）")]
+        public string SfxEngineStart = "Game/发动引擎";
+        [Tooltip("车上静止时循环")]
+        public string SfxIdle = "Game/汽车空转";
+        [Tooltip("行驶时循环")]
+        public string SfxDrive = "Game/行驶";
+
         [Header("碰撞（子物体 Collision，只负责跟车头旋转；大小/偏移请在子物体上调）")]
         public Transform CollisionRoot;
 
@@ -69,6 +78,7 @@ namespace Game.Car
         Transform _cam;
         bool _promptVisible;
         Rigidbody2D _rb;
+        bool _driveLoopPlaying;
 
         void Awake()
         {
@@ -91,6 +101,7 @@ namespace Game.Car
         void OnDisable()
         {
             CarRegistry.Unregister(this);
+            StopDriveAudio();
             // 父节点 CarPos 正在 Activate/Deactivate 时不能 SetParent，改走软脱离
             if (!IsOccupied) return;
             var driver = Driver;
@@ -267,7 +278,44 @@ namespace Game.Car
             }
 
             ApplyBob(moving);
+            UpdateDriveLoopAudio(moving);
             TickZombieHits(rb.position, moving ? input : Vector2.zero);
+        }
+
+        void PlayEngineStartSfx()
+        {
+            if (!EnableSfx || string.IsNullOrEmpty(SfxEngineStart)) return;
+            Sound.PlaySound(SfxEngineStart, show_warn_log: false);
+        }
+
+        void UpdateDriveLoopAudio(bool moving)
+        {
+            if (!EnableSfx)
+            {
+                StopDriveAudio();
+                return;
+            }
+
+            string url = moving ? SfxDrive : SfxIdle;
+            if (string.IsNullOrEmpty(url))
+            {
+                StopDriveAudio();
+                return;
+            }
+
+            Sound.PlayLoopSound(url, show_warn_log: false);
+            _driveLoopPlaying = true;
+        }
+
+        void StopDriveAudio()
+        {
+            if (!_driveLoopPlaying) return;
+            // 停掉当前空转/行驶循环（项目里循环通道当前只给车用）
+            if (!string.IsNullOrEmpty(SfxDrive))
+                Sound.StopLoopSound(SfxDrive);
+            if (!string.IsNullOrEmpty(SfxIdle))
+                Sound.StopLoopSound(SfxIdle);
+            _driveLoopPlaying = false;
         }
 
         static readonly RaycastHit2D[] DriveHits = new RaycastHit2D[24];
@@ -610,12 +658,16 @@ namespace Game.Car
             // 保持当前朝向，目标对齐当前帧
             _targetIndex = _displayIndex;
             ApplyFrame(force: true);
+
+            PlayEngineStartSfx();
+            UpdateDriveLoopAudio(moving: false);
             return true;
         }
 
         public void Exit(bool leaveInPlace)
         {
             if (!IsOccupied) return;
+            StopDriveAudio();
             var driver = Driver;
             IsOccupied = false;
             Driver = null;

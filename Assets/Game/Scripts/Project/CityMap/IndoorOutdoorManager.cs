@@ -39,7 +39,7 @@ namespace Game.CityMap
         public int MaxLootSpawns = 5;
         public float FoodRestore = 25f;
         public float GasolineRestore = 25f;
-        public int AmmoRestore = 20;
+        public int AmmoRestore = 40;
         public float Medicine1Percent = 20f;
         public float Medicine2Percent = 40f;
         [Range(0f, 1f)] public float GasolineSlotChance = 0.22f;

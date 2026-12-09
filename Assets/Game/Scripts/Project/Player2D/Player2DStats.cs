@@ -27,12 +27,10 @@ namespace Game.Player2D
         [Tooltip("饥饿为 0 时的移速倍率")]
         public float MinMoveSpeedMul = 0.25f;
 
-        [Header("子弹")]
-        public int MaxAmmo = 120;
+        [Header("子弹（无上限，拾取累计）")]
         public int Ammo = 60;
 
-        [Header("汽油")]
-        public float MaxGasoline = 100f;
+        [Header("汽油（无上限，拾取累计）")]
         public float Gasoline = 80f;
         [Tooltip("开车时每秒耗油（按输入幅度缩放）")]
         public float GasolineDrainDrive = 2.5f;
@@ -50,8 +48,6 @@ namespace Game.Player2D
 
         public float Hp01 => MaxHp > 0.01f ? Mathf.Clamp01(Hp / MaxHp) : 0f;
         public float Food01 => MaxFood > 0.01f ? Mathf.Clamp01(Food / MaxFood) : 0f;
-        public float Ammo01 => MaxAmmo > 0 ? Mathf.Clamp01(Ammo / (float)MaxAmmo) : 0f;
-        public float Gasoline01 => MaxGasoline > 0.01f ? Mathf.Clamp01(Gasoline / MaxGasoline) : 0f;
         public bool IsDead => _dead;
 
         /// <summary>饥饿影响步行速度：满饥饿=1，空饥饿=MinMoveSpeedMul。</summary>
@@ -71,8 +67,8 @@ namespace Game.Player2D
             Instance = this;
             Hp = Mathf.Clamp(Hp, 0f, MaxHp);
             Food = Mathf.Clamp(Food, 0f, MaxFood);
-            Ammo = Mathf.Clamp(Ammo, 0, MaxAmmo);
-            Gasoline = Mathf.Clamp(Gasoline, 0f, MaxGasoline);
+            Ammo = Mathf.Max(0, Ammo);
+            Gasoline = Mathf.Max(0f, Gasoline);
             Sun = Mathf.Clamp(Sun, 0, MaxSun);
             _dead = false;
         }
@@ -144,7 +140,7 @@ namespace Game.Player2D
         public void AddAmmo(int amount)
         {
             if (amount == 0) return;
-            Ammo = Mathf.Clamp(Ammo + amount, 0, MaxAmmo);
+            Ammo = Mathf.Max(0, Ammo + amount);
             Changed?.Invoke();
         }
 
@@ -164,7 +160,7 @@ namespace Game.Player2D
         public void AddGasoline(float amount)
         {
             if (amount == 0f) return;
-            Gasoline = Mathf.Clamp(Gasoline + amount, 0f, MaxGasoline);
+            Gasoline = Mathf.Max(0f, Gasoline + amount);
             Changed?.Invoke();
         }
 
