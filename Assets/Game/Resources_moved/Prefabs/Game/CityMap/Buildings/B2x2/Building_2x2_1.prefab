@@ -625,7 +625,7 @@ Transform:
   m_GameObject: {fileID: 6228126245149951832}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 13.2, y: -13.1, z: 0}
+  m_LocalPosition: {x: 13.2, y: -10.1, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -715,18 +715,18 @@ BoxCollider2D:
   m_IsTrigger: 0
   m_UsedByEffector: 0
   m_UsedByComposite: 0
-  m_Offset: {x: 0.104104996, y: 1.4364767}
+  m_Offset: {x: 0.1244297, y: 1.8226156}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0.5}
-    oldSize: {x: 27.04, y: 27.04}
+    oldSize: {x: 30.727272, y: 30.727272}
     newSize: {x: 27.04, y: 27.04}
     adaptiveTilingThreshold: 0.5
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
   serializedVersion: 2
-  m_Size: {x: 22.651691, y: 15.155798}
+  m_Size: {x: 25.700157, y: 15.928076}
   m_EdgeRadius: 0
 --- !u!1 &6451252481797323842
 GameObject:
@@ -754,7 +754,7 @@ Transform:
   m_GameObject: {fileID: 6451252481797323842}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 13.2, y: -13.13, z: 0}
+  m_LocalPosition: {x: 13.2, y: -10.13, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1503,7 +1503,7 @@ Transform:
   m_GameObject: {fileID: 8694555056758365442}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 13.36, y: -21.82, z: 0}
+  m_LocalPosition: {x: 13.36, y: -20.86, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1542,7 +1542,7 @@ BoxCollider2D:
   m_IsTrigger: 1
   m_UsedByEffector: 0
   m_UsedByComposite: 0
-  m_Offset: {x: 0, y: 0}
+  m_Offset: {x: -0.10634327, y: 0.71262836}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0, y: 0}
@@ -1553,7 +1553,7 @@ BoxCollider2D:
     adaptiveTiling: 0
   m_AutoTiling: 0
   serializedVersion: 2
-  m_Size: {x: 5, y: 3.5}
+  m_Size: {x: 5.319029, y: 2.0747433}
   m_EdgeRadius: 0
 --- !u!1 &8709153054726247998
 GameObject:

@@ -5,7 +5,7 @@
             "Type": "礼物",
             "Message": "",
             "Tip": "",
-            "Count": 100,
+            "Count": 1,
             "Delay": 0.0
         },
         {
@@ -69,16 +69,16 @@
             "Type": "礼物",
             "Message": "",
             "Tip": "",
-            "Count": 1,
-            "Delay": 1.0
+            "Count": 50,
+            "Delay": 2.0
         },
         {
             "CallName": "火爆辣椒",
             "Type": "礼物",
             "Message": "",
             "Tip": "",
-            "Count": 1,
-            "Delay": 1.0
+            "Count": 50,
+            "Delay": 2.0
         },
         {
             "CallName": "太阳花",
