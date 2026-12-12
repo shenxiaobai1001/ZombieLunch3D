@@ -5,28 +5,24 @@ using UnityEngine.UI;
 namespace Game.UI
 {
     /// <summary>
-    /// 显示玩家血量 / 饥饿 / 子弹 / 汽油 / 阳光。
-    /// 血量、饥饿仍用 Slider；弹药、汽油用数量文本（tx_ammo / tx_gasoline）。
+    /// 显示玩家血量 / 饥饿 / 弹药 / 汽油（数字，无上限显示）。
+    /// 阳光改到 UINack/Center/tx_price。
     /// </summary>
     public sealed class UIPlayerState : MonoBehaviour
     {
         public static UIPlayerState Instance { get; private set; }
 
-        [Header("滑条（血量/饥饿）")]
-        public Slider HpSlider;
-        public Slider FoodSlider;
-
-        [Header("数量文本（弹药/汽油）")]
+        [Header("数量文本")]
+        public Text HpText;
+        public Text FoodText;
         public Text AmmoText;
         public Text GasolineText;
 
-        [Header("兼容旧绑定（可空）")]
+        [Header("兼容旧滑条（自动隐藏）")]
+        public Slider HpSlider;
+        public Slider FoodSlider;
         public Slider BulletSlider;
         public Slider GasolineSlider;
-
-        [Header("阳光")]
-        public Text SunText;
-        public RectTransform SunIcon;
 
         [Header("可选绑定")]
         public Player2DStats Stats;
@@ -62,44 +58,31 @@ namespace Game.UI
 
         void ResolveRefs()
         {
+            if (HpText == null) HpText = FindText("tx_Hp");
+            if (FoodText == null) FoodText = FindText("tx_Food");
+            if (AmmoText == null) AmmoText = FindText("tx_ammo");
+            if (GasolineText == null) GasolineText = FindText("tx_gasoline");
+
             if (HpSlider == null)
                 HpSlider = FindSlider("Hp") ?? FindSlider("food");
             if (FoodSlider == null)
                 FoodSlider = FindSlider("Food") ?? FindSlider("food (1)");
-
-            if (AmmoText == null)
-                AmmoText = FindText("tx_ammo");
-            if (GasolineText == null)
-                GasolineText = FindText("tx_gasoline");
-
-            // 旧滑条若还在，关掉以免挡数量文本
             if (BulletSlider == null)
                 BulletSlider = FindSlider("Bullet") ?? FindSlider("food (2)");
             if (GasolineSlider == null)
                 GasolineSlider = FindSlider("Gasoline")
                                 ?? FindSlider("Gas")
-                                ?? FindSlider("food (3)")
-                                ?? FindNthPlayerStateSlider(3);
+                                ?? FindSlider("food (3)");
+
+            HideSliderVisual(HpSlider);
+            HideSliderVisual(FoodSlider);
             HideSliderVisual(BulletSlider);
             HideSliderVisual(GasolineSlider);
 
-            if (SunText == null)
-            {
-                var t = transform.Find("SunState/tx_price")
-                        ?? transform.Find("V_Group/SunState/tx_price");
-                if (t != null) SunText = t.GetComponent<Text>();
-            }
-
-            if (SunIcon == null)
-            {
-                var t = transform.Find("SunState/icon")
-                        ?? transform.Find("V_Group/SunState/icon")
-                        ?? transform.Find("SunState/IconBox/icon")
-                        ?? transform.Find("V_Group/SunState/IconBox/icon")
-                        ?? transform.Find("SunState/IconBox")
-                        ?? transform.Find("V_Group/SunState/IconBox");
-                if (t != null) SunIcon = t as RectTransform;
-            }
+            // 旧阳光节点若还在，隐藏
+            var oldSun = transform.Find("SunState") ?? transform.Find("V_Group/SunState");
+            if (oldSun != null)
+                oldSun.gameObject.SetActive(false);
         }
 
         Text FindText(string rootName)
@@ -140,19 +123,9 @@ namespace Game.UI
             return root.GetComponentInChildren<Slider>(true);
         }
 
-        Slider FindNthPlayerStateSlider(int index)
-        {
-            var ps = transform.Find("PlayerState");
-            if (ps == null) return null;
-            var sliders = ps.GetComponentsInChildren<Slider>(true);
-            if (sliders == null || index < 0 || index >= sliders.Length) return null;
-            return sliders[index];
-        }
-
         static void HideSliderVisual(Slider slider)
         {
             if (slider == null) return;
-            // 保留节点（布局），只关显示
             var cg = slider.GetComponent<CanvasGroup>();
             if (cg == null) cg = slider.gameObject.AddComponent<CanvasGroup>();
             cg.alpha = 0f;
@@ -167,40 +140,23 @@ namespace Game.UI
                 Stats = Player2DStats.Instance ?? FindObjectOfType<Player2DStats>();
             if (Stats == null) return;
 
-            SetSliderNormalized(HpSlider, Stats.Hp01);
-            SetSliderNormalized(FoodSlider, Stats.Food01);
-
+            if (HpText != null)
+                HpText.text = Mathf.CeilToInt(Stats.Hp).ToString();
+            if (FoodText != null)
+                FoodText.text = Mathf.CeilToInt(Stats.Food).ToString();
             if (AmmoText != null)
                 AmmoText.text = Stats.Ammo.ToString();
             if (GasolineText != null)
                 GasolineText.text = Mathf.CeilToInt(Stats.Gasoline).ToString();
-
-            if (SunText != null) SunText.text = $"X{Stats.Sun}";
         }
 
-        static void SetSliderNormalized(Slider slider, float t01)
-        {
-            if (slider == null) return;
-            t01 = Mathf.Clamp01(t01);
-            float v = Mathf.Lerp(slider.minValue, slider.maxValue, t01);
-            slider.SetValueWithoutNotify(v);
-        }
-
-        /// <summary>小太阳归位目标：SunState/icon 的屏幕坐标。</summary>
+        /// <summary>兼容旧调用：转发到 UINack 阳光目标。</summary>
         public bool TryGetSunIconScreenPos(out Vector3 screenPos)
         {
-            ResolveRefs();
-            if (SunIcon == null)
-            {
-                screenPos = default;
-                return false;
-            }
-
-            screenPos = RectTransformUtility.WorldToScreenPoint(null, SunIcon.position);
-            var canvas = SunIcon.GetComponentInParent<Canvas>();
-            if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay && canvas.worldCamera != null)
-                screenPos = RectTransformUtility.WorldToScreenPoint(canvas.worldCamera, SunIcon.position);
-            return true;
+            if (UINack.Instance != null && UINack.Instance.TryGetSunTargetScreenPos(out screenPos))
+                return true;
+            screenPos = default;
+            return false;
         }
     }
 }

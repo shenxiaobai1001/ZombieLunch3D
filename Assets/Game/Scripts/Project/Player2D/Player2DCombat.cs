@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using Game.BarrageFunc;
 using Game.CityMap;
+using Game.Plant;
 using Game.UI;
 using Game.Zombie;
 using UnityEngine;
@@ -22,8 +24,8 @@ namespace Game.Player2D
     }
 
     /// <summary>
-    /// 持枪 / 近战：E 切换姿态；远程模式下 1/2/3 切枪。
-    /// 右键留给 UICard 种植环。开火参数统一走 PlayerBulletManager。
+    /// 持枪 / 近战：R 切换姿态；远程模式滚轮循环切枪。
+    /// 右键留给 UINack 种植；Alt 留给框选。开火参数统一走 PlayerBulletManager。
     /// </summary>
     public sealed class Player2DCombat : MonoBehaviour
     {
@@ -153,7 +155,7 @@ namespace Game.Player2D
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.E))
+            if (Input.GetKeyDown(KeyCode.R))
             {
                 var next = Stance == Player2DStance.Gun ? Player2DStance.Melee : Player2DStance.Gun;
                 ApplyStance(next, playEquipSfx: next == Player2DStance.Gun);
@@ -161,12 +163,16 @@ namespace Game.Player2D
 
             if (Stance == Player2DStance.Gun)
             {
-                if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1))
-                    SelectRangedWeapon(Player2DRangedWeapon.Shoot1);
-                else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2))
-                    SelectRangedWeapon(Player2DRangedWeapon.Shoot2);
-                else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3))
-                    SelectRangedWeapon(Player2DRangedWeapon.Shoot3);
+                float scroll = Input.mouseScrollDelta.y;
+                if (Mathf.Abs(scroll) > 0.01f)
+                {
+                    int cur = (int)RangedWeapon; // 1..3
+                    if (scroll > 0f)
+                        cur = cur >= 3 ? 1 : cur + 1;
+                    else
+                        cur = cur <= 1 ? 3 : cur - 1;
+                    SelectRangedWeapon((Player2DRangedWeapon)cur);
+                }
             }
 
             if (_meleeActive && Time.time >= _meleeDisableAt)
@@ -177,7 +183,9 @@ namespace Game.Player2D
             if (_meleeActive)
                 ResolveMeleeHits();
 
-            // 种植环打开时不射击/近战
+            // Alt 框选 / 旧种植环打开时不射击、不近战
+            if (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt)) return;
+            if (PlantBoxSelect.Instance != null && PlantBoxSelect.Instance.BlocksFiring) return;
             if (UICard.IsOpen) return;
 
             if (Stance == Player2DStance.Gun)
@@ -423,6 +431,20 @@ namespace Game.Player2D
             {
                 var col = _meleeOverlaps[i];
                 if (col == null) continue;
+
+                var bjProxy = col.GetComponent<BjStealHurtProxy>()
+                              ?? col.GetComponentInParent<BjStealHurtProxy>();
+                if (bjProxy != null && bjProxy.Owner != null)
+                {
+                    int bjId = bjProxy.Owner.GetInstanceID();
+                    if (_meleeHitIds.Add(bjId))
+                    {
+                        Vector2 bjHit = col.ClosestPoint(MeleeHitbox.bounds.center);
+                        bjProxy.ApplyBullet(damage, bjHit, knock);
+                    }
+                    continue;
+                }
+
                 var proxy = col.GetComponent<ZombieHurtProxy>()
                             ?? col.GetComponentInParent<ZombieHurtProxy>();
                 if (proxy == null || proxy.Owner == null) continue;
@@ -431,6 +453,8 @@ namespace Game.Player2D
                 Vector2 hitPt = col.ClosestPoint(MeleeHitbox.bounds.center);
                 proxy.ApplyBullet(damage, hitPt, knock);
             }
+
+            BjStealZombie.TryMeleeHit(MeleeHitbox, damage, _meleeHitIds);
 
             // 逻辑命中：同样贴合判定框，不再用放大圆扫
             if (ZombieManager.Instance != null)

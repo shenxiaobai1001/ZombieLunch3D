@@ -293,7 +293,7 @@ namespace Game.Zombie
                 if (d2 <= r * r)
                 {
                     if (Player2DStats.Instance != null)
-                        Player2DStats.Instance.TakeDamage(Damage);
+                        Player2DStats.Instance.TakeBossBallHit();
                     Despawn();
                 }
             }

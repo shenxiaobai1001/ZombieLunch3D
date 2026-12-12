@@ -34,6 +34,7 @@ namespace Game.Scripts.Main
             DontDestroyOnLoad(gameObject);
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = 144;
+            Game.UI.GameSettingsStore.ApplySavedVolumes();
             StartCoroutine(OnInitPackage());
         }
 

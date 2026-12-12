@@ -37,6 +37,17 @@ public class Sound
 
         SoundManager = new GameObject[MaxSoundNum];
         BarrageSoundManager = new GameObject[MaxSoundNum];
+
+        // 读设置面板持久化音量（类在 Game.UI，启动稍后也会再 Apply）
+        if (PlayerPrefs.HasKey("Settings_GameVolume"))
+        {
+            float v = Mathf.Clamp01(PlayerPrefs.GetFloat("Settings_GameVolume"));
+            VolumeMusic = v;
+            VolumeSound = v;
+            VideoVolume = v;
+        }
+        if (PlayerPrefs.HasKey("Settings_BarrageVolume"))
+            VolumeBarrage = Mathf.Clamp01(PlayerPrefs.GetFloat("Settings_BarrageVolume"));
     }
 
     public static void OnSetVolume(float musicValue, float soundValue)

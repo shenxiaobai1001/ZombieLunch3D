@@ -114,17 +114,25 @@ namespace Game.Player2D
                 var go = GameObject.Find("UISight");
                 if (go != null) go.AddComponent<UISight>();
             }
-            UICard.Ensure();
+            // 旧环形选卡停用，改用底部 UINack 卡槽
+            UICard.DisableRingUi();
+            UINack.Ensure();
+            Plant.PlantBoxSelect.Ensure();
             UIHit.Ensure();
             UIHitItem.Ensure();
             UIGameHit.Ensure();
             UITime.Ensure();
+            UIGameSettings.Ensure();
             CityMap.IndoorOutdoorManager.Ensure();
 
             // 死亡重开等路径若黑幕仍合拢，进 Main 后拉开
             var curtains = SceneCurtainTransition.Instance;
             if (curtains != null && curtains.IsClosed && !curtains.IsBusy)
                 curtains.StartCoroutine(curtains.PlayOpen());
+
+            // 兜底：已在主场景时确保 BGM 在播（死亡重开 / 直接进 Main）
+            if (string.IsNullOrEmpty(Sound.PlayingMusicName) || !Sound.hasPlayMusic)
+                Sound.PlayMusic("Game/背景bgm", show_warn_log: false, loop: true);
         }
 
         void DisableRedundantRootParts()

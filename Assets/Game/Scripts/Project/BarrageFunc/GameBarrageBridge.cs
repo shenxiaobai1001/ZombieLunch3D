@@ -1,6 +1,8 @@
 using CardKeyAuth;
+using Game.BarrageFunc;
 using Game.Common;
 using Game.Plant;
+using Game.Player2D;
 using Game.Zombie;
 using UnityEngine;
 
@@ -25,6 +27,21 @@ public static class GameBarrageBridge
     public const string CallNut = "坚果";
     public const string CallSunFlower = "太阳花";
 
+    public const string CallAddSun = "加阳光";
+    public const string CallSubSun = "减阳光";
+    public const string CallAddAmmo = "加子弹";
+    public const string CallSubAmmo = "减子弹";
+    public const string CallAddGas = "加汽油";
+    public const string CallSubGas = "减汽油";
+    public const string CallFillFood = "加满食物";
+    public const string CallClearFood = "清空食物";
+    public const string CallRandomBombardment = "随机轰炸";
+    public const string CallSneakyZombie = "偷偷僵尸";
+
+    public const int BarrageSunAmount = 100;
+    public const int BarrageAmmoAmount = 100;
+    public const float BarrageGasAmount = 100f;
+
     /// <summary>PrankUI Calls 默认列表。</summary>
     public static readonly string[] AllCalls =
     {
@@ -40,6 +57,16 @@ public static class GameBarrageBridge
         CallPapper,
         CallNut,
         CallSunFlower,
+        CallAddSun,
+        CallSubSun,
+        CallAddAmmo,
+        CallSubAmmo,
+        CallAddGas,
+        CallSubGas,
+        CallFillFood,
+        CallClearFood,
+        CallRandomBombardment,
+        CallSneakyZombie,
     };
 
     /// <summary>相对玩家的僵尸生成环半径（世界单位）。</summary>
@@ -100,6 +127,36 @@ public static class GameBarrageBridge
             case CallSunFlower:
                 SpawnPlant(PlantType.SunFlower, task);
                 break;
+            case CallAddSun:
+                AdjustSun(+BarrageSunAmount, task);
+                break;
+            case CallSubSun:
+                AdjustSun(-BarrageSunAmount, task);
+                break;
+            case CallAddAmmo:
+                AdjustAmmo(+BarrageAmmoAmount, task);
+                break;
+            case CallSubAmmo:
+                AdjustAmmo(-BarrageAmmoAmount, task);
+                break;
+            case CallAddGas:
+                AdjustGas(+BarrageGasAmount, task);
+                break;
+            case CallSubGas:
+                AdjustGas(-BarrageGasAmount, task);
+                break;
+            case CallFillFood:
+                FillOrClearFood(fill: true, task);
+                break;
+            case CallClearFood:
+                FillOrClearFood(fill: false, task);
+                break;
+            case CallRandomBombardment:
+                StartRandomBombardment(task);
+                break;
+            case CallSneakyZombie:
+                StartSneakyZombie(task);
+                break;
             default:
                 Debug.LogWarning($"[GameBarrage] 未处理功能: {task.callName}（请在 GameBarrageBridge.Handle 中接入）");
                 break;
@@ -137,6 +194,83 @@ public static class GameBarrageBridge
         }
         ApplyFanBadge(mgr, idx, task);
         Debug.Log($"[GameBarrage] {task.callName} user={task.user} 植物生成成功 idx={idx}");
+    }
+
+    static Player2DStats ResolveStats()
+    {
+        if (Player2DStats.Instance != null) return Player2DStats.Instance;
+        var p = Object.FindObjectOfType<Player2DController>();
+        return p != null ? Player2DStats.EnsureOn(p.gameObject) : null;
+    }
+
+    static void AdjustSun(int delta, ActionTask task)
+    {
+        var stats = ResolveStats();
+        if (stats == null)
+        {
+            Debug.LogWarning($"[GameBarrage] {task.callName} 无玩家数值");
+            return;
+        }
+        stats.AddSun(delta);
+        Debug.Log($"[GameBarrage] {task.callName} user={task.user} sun={stats.Sun}");
+    }
+
+    static void AdjustAmmo(int delta, ActionTask task)
+    {
+        var stats = ResolveStats();
+        if (stats == null)
+        {
+            Debug.LogWarning($"[GameBarrage] {task.callName} 无玩家数值");
+            return;
+        }
+        stats.AddAmmo(delta);
+        Debug.Log($"[GameBarrage] {task.callName} user={task.user} ammo={stats.Ammo}");
+    }
+
+    static void AdjustGas(float delta, ActionTask task)
+    {
+        var stats = ResolveStats();
+        if (stats == null)
+        {
+            Debug.LogWarning($"[GameBarrage] {task.callName} 无玩家数值");
+            return;
+        }
+        stats.AddGasoline(delta);
+        Debug.Log($"[GameBarrage] {task.callName} user={task.user} gas={stats.Gasoline}");
+    }
+
+    static void FillOrClearFood(bool fill, ActionTask task)
+    {
+        var stats = ResolveStats();
+        if (stats == null)
+        {
+            Debug.LogWarning($"[GameBarrage] {task.callName} 无玩家数值");
+            return;
+        }
+        stats.SetFood(fill ? stats.MaxFood : 0f);
+        Debug.Log($"[GameBarrage] {task.callName} user={task.user} food={stats.Food}");
+    }
+
+    static void StartRandomBombardment(ActionTask task)
+    {
+        var runner = BarrageShellBombardment.Ensure();
+        if (runner == null)
+        {
+            Debug.LogError($"[GameBarrage] {task.callName} BarrageShellBombardment 创建失败");
+            return;
+        }
+        runner.StartBombardment();
+        Debug.Log($"[GameBarrage] {task.callName} user={task.user} 开始轰炸 count={runner.ShellCount}");
+    }
+
+    static void StartSneakyZombie(ActionTask task)
+    {
+        if (!BjStealZombie.TrySpawnOne())
+        {
+            Debug.LogWarning($"[GameBarrage] {task.callName} user={task.user} 生成失败（无可偷植物或预制体）");
+            return;
+        }
+        Debug.Log($"[GameBarrage] {task.callName} user={task.user} 偷偷僵尸出动");
     }
 
     static void ApplyFanBadge(ZombieManager mgr, int idx, ActionTask task)

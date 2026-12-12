@@ -197,7 +197,7 @@ namespace Game.Player2D.Editor
                 "1) 子弹预制体：" + BulletPrefabPath + "\n" +
                 "2) 玩家子物体 FirePoint / MeleeHitbox\n" +
                 "3) Player2DCombat 已挂到玩家预制体\n\n" +
-                "右键切换持枪/近战，左键攻击。\n" +
+                "R 切换持枪/近战，E 植物站立，左键攻击。\n" +
                 "在 Prefab 里调 FirePoint、MeleeHitbox 位置即可。",
                 "OK");
         }

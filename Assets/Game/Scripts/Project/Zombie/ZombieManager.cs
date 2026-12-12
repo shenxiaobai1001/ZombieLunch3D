@@ -48,20 +48,28 @@ namespace Game.Zombie
         public float PopulationMaintainInterval = 2.5f;
         [Tooltip("每次全图补散落最多几只（按群补，仍遵守每群下限）")]
         public int MaintainSpawnPerTick = 80;
-        [Tooltip("短街一群下限")]
-        public int PackSizeMin = 10;
-        [Tooltip("最长街一群上限（沿街散开，不堆一坨）")]
-        public int PackSizeMax = 28;
+        [Tooltip("兼容旧逻辑；配额改为按格数：两格 2~4，每多一格 +2~3")]
+        public int PackSizeMin = 2;
+        [Tooltip("单段街配额上限，防止异常超长")]
+        public int PackSizeMax = 64;
         [Tooltip("成员相对路点的小抖动")]
         public float PackSpreadX = 2.2f;
         [Tooltip("成员相对路点的小抖动")]
         public float PackSpreadY = 2.6f;
-        [Tooltip("街道分段格子边长（按路点聚成一段街）")]
-        public float StreetCellSize = 36f;
-        [Tooltip("短于该长度（世界单位）按最少只数")]
+        [Tooltip("街道分段格子边长；默认约一格地块间距")]
+        public float StreetCellSize = 37f;
+        [Tooltip("兼容旧字段，配额已改按格数")]
         public float ShortStreetLength = 18f;
-        [Tooltip("长于该长度按最多只数，中间线性插值")]
+        [Tooltip("兼容旧字段，配额已改按格数")]
         public float LongStreetLength = 96f;
+        [Tooltip("两格基准最少只数")]
+        public int QuotaAtTwoGridsMin = 2;
+        [Tooltip("两格基准最多只数")]
+        public int QuotaAtTwoGridsMax = 4;
+        [Tooltip("每多一格最少增加")]
+        public int QuotaPerExtraGridMin = 2;
+        [Tooltip("每多一格最多增加")]
+        public int QuotaPerExtraGridMax = 3;
         [Tooltip("开局仅普通僵尸的秒数")]
         public float EarlyNormalOnlySeconds = 180f;
         [Tooltip("后期普通僵尸权重占比（约 80%）")]
@@ -361,10 +369,9 @@ namespace Game.Zombie
                 {
                     if (AnimFpsByType[i].Type != type) continue;
                     float fps = Mathf.Max(0.1f, AnimFpsByType[i].AnimFps);
+                    // 只同步待机/移动；攻击帧率由 Tune.AttackAnimFps 单独控制
                     tune.IdleAnimFps = fps;
                     tune.MoveAnimFps = fps;
-                    tune.AttackAnimFps = fps;
-                    tune.Attack2AnimFps = fps;
                     break;
                 }
             }
@@ -457,17 +464,47 @@ namespace Game.Zombie
 
             EnsurePrefabs();
             PreloadPools();
-            int idx = SpawnOneNearPlayer(ZombieType.Boss, BossSpawnPreferRadius);
+            // 先提示，再保证刷在玩家附近（勿用 ScatterRoadSampleRadius=9999 落到全图）
+            Game.UI.UIGameHit.Show("僵王博士来袭", 3f);
+
+            int idx = SpawnOneNearPlayer(ZombieType.Boss, Mathf.Max(24f, BossSpawnPreferRadius));
             if (idx < 0)
             {
-                // 附近刷不出就全图路点随便落一只
-                var roads = CollectRoadPoints(Player.position, Mathf.Max(80f, ScatterRoadSampleRadius));
-                if (roads.Count > 0)
-                    idx = SpawnAt(ZombieType.Boss, roads[Random.Range(0, roads.Count)]);
+                for (float r = 48f; r <= 160f && idx < 0; r += 40f)
+                {
+                    var roads = CollectRoadPoints(Player.position, r);
+                    if (roads.Count == 0) continue;
+                    // 多试几个路点，Boss 体型大容易刷失败
+                    for (int t = 0; t < Mathf.Min(12, roads.Count) && idx < 0; t++)
+                    {
+                        var pos = roads[Random.Range(0, roads.Count)];
+                        idx = SpawnAt(ZombieType.Boss, pos);
+                    }
+                }
             }
 
             if (idx >= 0)
-                Game.UI.UIGameHit.Show("僵王博士来袭", 3f);
+            {
+                ref var s = ref _slots[idx];
+                s.Aggroed = true;
+                // 若仍偏远，拉到玩家附近可用路点
+                float d2 = (s.Pos - (Vector2)Player.position).sqrMagnitude;
+                if (d2 > 70f * 70f)
+                {
+                    var near = CollectRoadPoints(Player.position, 48f);
+                    if (near.Count > 0)
+                    {
+                        var p = near[Random.Range(0, near.Count)];
+                        if (TryResolveSpawnClearOfBuildings(ref p, s.Radius))
+                        {
+                            s.Pos = p;
+                            if (s.Agent != null) s.Agent.transform.position = new Vector3(p.x, p.y, 0f);
+                        }
+                    }
+                }
+            }
+            else
+                Debug.LogWarning("[Zombie] 定时僵王生成失败：附近路点放不下");
         }
 
         void TickPopulationMaintain()
@@ -481,10 +518,10 @@ namespace Game.Zombie
             EnsurePrefabs();
             PreloadPools();
             int deficit = TargetPopulation - _active.Count;
-            int need = Mathf.Max(PackSizeMin, Mathf.Min(Mathf.Max(PackSizeMin, MaintainSpawnPerTick), deficit));
-            // 不足一群预算时仍补满一群（宁多勿少）
-            if (deficit > 0 && deficit < PackSizeMin)
-                need = PackSizeMin;
+            int floor = Mathf.Max(1, QuotaAtTwoGridsMin);
+            int need = Mathf.Max(floor, Mathf.Min(Mathf.Max(floor, MaintainSpawnPerTick), deficit));
+            if (deficit > 0 && deficit < floor)
+                need = floor;
             ScatterAmbientOnRoads(need, ScatterRoadSampleRadius, Mathf.Max(SpawnMinPlayerDistance, RefillMinPlayerDistance));
         }
 
@@ -501,6 +538,7 @@ namespace Game.Zombie
             public Vector2 Anchor;
             public List<Vector2> Samples;
             public float Length;
+            public int Grids;
             public int Quota;
             public int Spawned;
         }
@@ -542,12 +580,7 @@ namespace Game.Zombie
             for (int i = 0; i < sites.Count && spawned < count && _free.Count > 0; i++)
             {
                 var site = sites[i];
-                int want = site.Quota;
-                int remain = count - spawned;
-                if (remain < PackSizeMin && remain > 0)
-                    want = Mathf.Min(site.Quota, PackSizeMin);
-                else
-                    want = Mathf.Min(want, Mathf.Max(0, remain));
+                int want = Mathf.Min(site.Quota, Mathf.Max(0, count - spawned));
                 if (want <= 0) continue;
 
                 int got = SpawnAlongStreet(site, want, playerPos, avoidR2, jitterX, jitterY, memberSx, memberSy);
@@ -555,20 +588,21 @@ namespace Game.Zombie
                 spawned += got;
             }
 
-            // 预算还有剩：只补给更长的街，且每条街最多再加一小节，绝不往短街堆
+            // 预算还有剩：优先补给更长的街（再按格数加一小节）
             if (spawned < count && _free.Count > 0)
             {
                 sites.Sort((a, b) => b.Length.CompareTo(a.Length));
-                int packMin = Mathf.Max(1, PackSizeMin);
+                int extraFloor = Mathf.Max(1, QuotaPerExtraGridMin);
                 for (int pass = 0; pass < 2 && spawned < count && _free.Count > 0; pass++)
                 {
                     for (int i = 0; i < sites.Count && spawned < count && _free.Count > 0; i++)
                     {
                         var site = sites[i];
-                        // 短街不再加；长街且当前密度未超配额太多才加
-                        if (site.Length < (ShortStreetLength + LongStreetLength) * 0.45f) continue;
-                        if (site.Spawned >= site.Quota + packMin) continue;
-                        int extra = Mathf.Min(packMin, count - spawned);
+                        if (site.Grids < 3) continue;
+                        if (site.Spawned >= site.Quota + extraFloor * 2) continue;
+                        int extra = Mathf.Min(
+                            Random.Range(QuotaPerExtraGridMin, QuotaPerExtraGridMax + 1),
+                            count - spawned);
                         if (extra <= 0) break;
                         int got = SpawnAlongStreet(site, extra, playerPos, avoidR2, jitterX, jitterY, memberSx, memberSy);
                         site.Spawned += got;
@@ -609,10 +643,8 @@ namespace Game.Zombie
                 list.Add(p);
             }
 
-            int packMin = Mathf.Max(1, PackSizeMin);
-            int packMax = Mathf.Max(packMin, PackSizeMax);
-            float shortLen = Mathf.Max(8f, ShortStreetLength);
-            float longLen = Mathf.Max(shortLen + 1f, LongStreetLength);
+            float pitch = Mathf.Max(1f, CityMapMetrics.CellPitch);
+            int cap = Mathf.Max(1, PackSizeMax);
 
             var sites = new List<StreetSpawnSite>(buckets.Count);
             foreach (var kv in buckets)
@@ -634,21 +666,20 @@ namespace Game.Zombie
                 }
 
                 float length = Mathf.Max(maxX - minX, maxY - minY);
-                // 路点少时用点距估算，避免十字路口被当成很长
                 float byCount = samples.Count * (CityMapMetrics.RoadWidth * 0.85f);
                 length = Mathf.Max(length, Mathf.Min(byCount, cell));
 
-                float t = Mathf.InverseLerp(shortLen, longLen, length);
-                int quota = Mathf.RoundToInt(Mathf.Lerp(packMin, packMax, t));
-                // 极短巷：最多下限；略加随机但不突破按长度算出的档
-                int jitter = Random.Range(0, 2);
-                quota = Mathf.Clamp(quota + jitter, packMin, packMax);
+                // 两格 → 2~4；每多一格 → +2~3
+                int grids = Mathf.Max(1, Mathf.RoundToInt(length / pitch));
+                int quota = CalcQuotaByGrids(grids);
+                quota = Mathf.Clamp(quota, 1, cap);
 
                 sites.Add(new StreetSpawnSite
                 {
                     Anchor = sum / samples.Count,
                     Samples = samples,
                     Length = length,
+                    Grids = grids,
                     Quota = quota,
                     Spawned = 0
                 });
@@ -656,7 +687,6 @@ namespace Game.Zombie
 
             if (sites.Count == 0 && roads.Count > 0)
             {
-                // 玩家避让导致空：退回随机短配额抽样
                 var fallback = new List<Vector2>(8);
                 int take = Mathf.Min(roads.Count, 8);
                 for (int i = 0; i < take; i++)
@@ -665,12 +695,29 @@ namespace Game.Zombie
                 {
                     Anchor = fallback[0],
                     Samples = fallback,
-                    Length = shortLen,
-                    Quota = packMin,
+                    Length = pitch,
+                    Grids = 1,
+                    Quota = CalcQuotaByGrids(2),
                     Spawned = 0
                 });
             }
             return sites;
+        }
+
+        int CalcQuotaByGrids(int grids)
+        {
+            int g = Mathf.Max(1, grids);
+            int qMin = Mathf.Max(1, QuotaAtTwoGridsMin);
+            int qMax = Mathf.Max(qMin, QuotaAtTwoGridsMax);
+            int eMin = Mathf.Max(0, QuotaPerExtraGridMin);
+            int eMax = Mathf.Max(eMin, QuotaPerExtraGridMax);
+
+            // 不足两格也按两格基准给，避免空街
+            int quota = Random.Range(qMin, qMax + 1);
+            int extraGrids = Mathf.Max(0, g - 2);
+            for (int i = 0; i < extraGrids; i++)
+                quota += Random.Range(eMin, eMax + 1);
+            return quota;
         }
 
         int SpawnAlongStreet(
@@ -1851,7 +1898,7 @@ namespace Game.Zombie
                         if (!chasePlant && distPlayer <= s.Radius + CrushPlayerRadius)
                         {
                             if (Player2DStats.Instance != null)
-                                Player2DStats.Instance.TakeDamage(stats.CrushDps * stepDt);
+                                Player2DStats.Instance.TakeZombieDamage(stats.CrushDps * stepDt);
                         }
                         else if (chasePlant && dist <= s.Radius + keepOut + CrushPlayerRadius &&
                                  PlantManager.Instance != null && targetPlant >= 0)
@@ -1887,7 +1934,7 @@ namespace Game.Zombie
                                 if (chasePlant && PlantManager.Instance != null)
                                     PlantManager.Instance.ApplyDamage(targetPlant, dmg, idx);
                                 else if (Player2DStats.Instance != null)
-                                    Player2DStats.Instance.TakeDamage(dmg);
+                                    Player2DStats.Instance.TakeZombieDamage(dmg);
                             }
                         }
                         else if (attacking)
@@ -2792,6 +2839,9 @@ namespace Game.Zombie
                 ResolveBuildingPenetration(ref s);
             }
         }
+
+        /// <summary>落点/寻路用：是否与建筑或停放车辆重叠。</summary>
+        public bool IsBlockedByBuilding(Vector2 pos, float radius) => OverlapsBuilding(pos, radius);
 
         bool OverlapsBuilding(Vector2 pos, float radius)
         {

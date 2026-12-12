@@ -126,7 +126,9 @@ namespace Game.Zombie
                     t.KnockbackScale = 0.35f;
                     break;
                 default:
-                    t.IdleAnimFps = t.MoveAnimFps = t.AttackAnimFps = t.Attack2AnimFps = 3f;
+                    t.IdleAnimFps = t.MoveAnimFps = 3f;
+                    // 普通/橄榄球等：攻击上半身比移动快一倍
+                    t.AttackAnimFps = t.Attack2AnimFps = 6f;
                     t.KnockbackScale = 1f;
                     break;
             }

@@ -1,3 +1,4 @@
+using Game.BarrageFunc;
 using Game.CityMap;
 using Game.Zombie;
 using UnityEngine;
@@ -87,6 +88,11 @@ namespace Game.Player2D
                 Despawn();
                 return;
             }
+            if (BjStealZombie.TryHitBulletSweep(_prevPos, cur, HitRadius, Damage))
+            {
+                Despawn();
+                return;
+            }
             if (ZombieManager.Instance != null)
             {
                 if (ZombieManager.Instance.TryHitBulletSweep(_prevPos, cur, HitRadius, Damage, Direction))
@@ -119,6 +125,16 @@ namespace Game.Player2D
             if (ball != null)
             {
                 ball.DestroyByBullet();
+                Despawn();
+                return;
+            }
+
+            var bjProxy = other.GetComponent<BjStealHurtProxy>();
+            if (bjProxy == null)
+                bjProxy = other.GetComponentInParent<BjStealHurtProxy>();
+            if (bjProxy != null)
+            {
+                bjProxy.ApplyBullet(Damage, transform.position, Direction);
                 Despawn();
                 return;
             }

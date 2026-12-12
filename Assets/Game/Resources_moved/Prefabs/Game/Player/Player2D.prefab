@@ -747,10 +747,14 @@ MonoBehaviour:
   DisplayName: Player
   Offset: {x: 0, y: 3.88, z: 0}
   FaceCamera: 1
-  CharacterSize: 0.12
-  FontSize: 48
+  CharacterSize: 0.22
+  FontSize: 64
   TextColor: {r: 1, g: 1, b: 1, a: 1}
-  Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
+  OutlineColor: {r: 0, g: 0, b: 0, a: 0.92}
+  Font: {fileID: 0}
+  ReferenceOrthoSize: 12
+  MinScale: 0.85
+  MaxScale: 2.8
 --- !u!114 &5108399530873826504
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -939,14 +943,14 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3360947046432506370}
-  m_Text: "\u70ED\u98CE\u67AA\u8089\u4F53"
+  m_Text: Player
   m_OffsetZ: 0
-  m_CharacterSize: 0.12
+  m_CharacterSize: 0.22
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
   m_TabSize: 4
-  m_FontSize: 80
+  m_FontSize: 64
   m_FontStyle: 0
   m_RichText: 1
   m_Font: {fileID: 12800000, guid: 8ac583b8c3a7d8541a8f01350c3ff1e4, type: 3}

@@ -55,7 +55,7 @@ namespace Game.Plant
 
         [Header("姿态切换（整屏射手）")]
         public KeyCode SitKey = KeyCode.Q;
-        public KeyCode StandKey = KeyCode.R;
+        public KeyCode StandKey = KeyCode.E;
         [HideInInspector] public KeyCode TogglePoseKey = KeyCode.Q;
         [Tooltip("已改为整屏切换；保留字段仅兼容旧场景")]
         [HideInInspector] public float TogglePoseRadius = 5.5f;
@@ -118,8 +118,8 @@ namespace Game.Plant
         public bool EnableSfx = true;
         [Tooltip("同帧多发音效最小间隔")]
         public float SfxMinInterval = 0.04f;
-        public string SfxPlantSpawn = "Game/Plant/plant";
-        public string SfxPlantSpawnAlt = "Game/Plant/plant2";
+        public string SfxPlantSpawn = "Game/种植";
+        public string SfxPlantSpawnAlt = "Game/种植";
         public string SfxPoseToggle = "Game/Plant/seedlift";
         public string SfxPeaThrow = "Game/Plant/throw";
         public string SfxPeaThrowAlt = "Game/Plant/throw2";
@@ -568,6 +568,86 @@ namespace Game.Plant
             return IsPlantOccupiedRect(pos, x * 0.5f, y * 0.5f);
         }
 
+        public bool IsPlantActive(int index)
+        {
+            if (_slots == null || index < 0 || index >= _slots.Length) return false;
+            return _slots[index].Active;
+        }
+
+        public bool TryGetPlantIndexAt(Vector2 world, out int index)
+        {
+            index = -1;
+            if (_slots == null) return false;
+            float best = 1.2f * 1.2f;
+            for (int i = 0; i < _active.Count; i++)
+            {
+                int idx = _active[i];
+                ref var s = ref _slots[idx];
+                if (!s.Active) continue;
+                if (s.Type == PlantType.Cherry || s.Type == PlantType.Papper) continue;
+                float r = GetPlantContactRadius(s.Type, s.Radius);
+                float d = (s.Pos - world).sqrMagnitude;
+                float lim = Mathf.Max(0.6f, r + 0.35f);
+                if (d > lim * lim) continue;
+                if (d > best) continue;
+                best = d;
+                index = idx;
+            }
+            return index >= 0;
+        }
+
+        public void CollectPlantIndicesInBounds(float xMin, float xMax, float yMin, float yMax, List<int> dst)
+        {
+            dst?.Clear();
+            if (_slots == null || dst == null) return;
+            for (int i = 0; i < _active.Count; i++)
+            {
+                int idx = _active[i];
+                ref var s = ref _slots[idx];
+                if (!s.Active) continue;
+                if (s.Type == PlantType.Cherry || s.Type == PlantType.Papper) continue;
+                if (s.Pos.x < xMin || s.Pos.x > xMax || s.Pos.y < yMin || s.Pos.y > yMax) continue;
+                dst.Add(idx);
+            }
+        }
+
+        public bool TryGetPlantBodyRenderer(int index, out SpriteRenderer sr)
+        {
+            sr = null;
+            if (_slots == null || index < 0 || index >= _slots.Length) return false;
+            ref var s = ref _slots[index];
+            if (!s.Active || s.Agent == null) return false;
+            sr = s.Agent.BodyRenderer;
+            if (sr == null) s.Agent.ResolveRefs();
+            sr = s.Agent.BodyRenderer;
+            return sr != null;
+        }
+
+        public void SetSelectedPose(HashSet<int> selected, PlantPose pose)
+        {
+            if (selected == null || selected.Count == 0) return;
+            bool any = false;
+            foreach (int idx in selected)
+            {
+                if (idx < 0 || idx >= _slots.Length) continue;
+                ref var s = ref _slots[idx];
+                if (!s.Active) continue;
+                if (!CanTogglePose(s.Type)) continue;
+                if (s.State == PlantState.Appear) continue;
+                if (s.Pose == pose) continue;
+                SetPlantPose(idx, pose);
+                any = true;
+            }
+            if (any) PlaySfx(SfxPoseToggle);
+        }
+
+        static bool CanTogglePose(PlantType type)
+        {
+            return type == PlantType.PeaShooter
+                || type == PlantType.IcePeaShooter
+                || type == PlantType.SunFlower;
+        }
+
         bool IsPlantOccupiedRect(Vector2 pos, float spacingX, float spacingY)
         {
             float hx = Mathf.Max(0.2f, spacingX);
@@ -637,7 +717,7 @@ namespace Game.Plant
             {
                 Active = true,
                 Type = type,
-                Pose = shooter ? PlantPose.Stand : PlantPose.Sit,
+                Pose = canFollow ? PlantPose.Stand : PlantPose.Sit,
                 State = shooter ? PlantState.Appear : (boom ? PlantState.Trigger : PlantState.Idle),
                 Hp = tune.MaxHp,
                 MaxHp = tune.MaxHp,
@@ -805,24 +885,8 @@ namespace Game.Plant
 
         void PlaySpawnSfx(PlantType type)
         {
-            switch (type)
-            {
-                case PlantType.Cherry:
-                    PlaySfx(SfxCherry);
-                    break;
-                case PlantType.Papper:
-                    PlaySfx(SfxPapper);
-                    break;
-                case PlantType.Nut:
-                    PlaySfx(SfxNutPlace);
-                    break;
-                case PlantType.SunFlower:
-                    PlaySfx(Pick(SfxPlantSpawn, SfxSunChime));
-                    break;
-                default:
-                    PlaySfx(Pick(SfxPlantSpawn, SfxPlantSpawnAlt));
-                    break;
-            }
+            // 统一播放种植音效（爆炸/点火等仍走各自技能音效）
+            PlaySfx(string.IsNullOrEmpty(SfxPlantSpawn) ? "Game/种植" : SfxPlantSpawn);
         }
 
         public void PlayPeaHitSfx(bool ice)
@@ -873,6 +937,74 @@ namespace Game.Plant
             s.Agent = null;
             _active.Remove(index);
             _free.Push(index);
+        }
+
+        /// <summary>偷偷僵尸可偷：向日葵 / 豌豆 / 寒冰 / 坚果（不含辣椒、樱桃）。</summary>
+        public static bool IsStealablePlant(PlantType type)
+        {
+            return type == PlantType.SunFlower
+                   || type == PlantType.PeaShooter
+                   || type == PlantType.IcePeaShooter
+                   || type == PlantType.Nut;
+        }
+
+        /// <summary>随机挑一株可偷植物（优先屏内）。</summary>
+        public bool TryPickRandomStealablePlant(out int index, out Vector2 pos)
+        {
+            index = -1;
+            pos = default;
+            if (_slots == null || _active.Count == 0) return false;
+
+            GetViewBounds(out var vmin, out var vmax, 0.5f);
+            var onScreen = new List<int>(16);
+            var any = new List<int>(16);
+            for (int i = 0; i < _active.Count; i++)
+            {
+                int idx = _active[i];
+                ref var s = ref _slots[idx];
+                if (!s.Active || !IsStealablePlant(s.Type)) continue;
+                any.Add(idx);
+                if (s.Pos.x >= vmin.x && s.Pos.x <= vmax.x && s.Pos.y >= vmin.y && s.Pos.y <= vmax.y)
+                    onScreen.Add(idx);
+            }
+            var pool = onScreen.Count > 0 ? onScreen : any;
+            if (pool.Count == 0) return false;
+            index = pool[Random.Range(0, pool.Count)];
+            pos = _slots[index].Pos;
+            return true;
+        }
+
+        /// <summary>
+        /// 从管理器拆走植物表现体（不回池），槽位释放。用于偷偷僵尸抓取。
+        /// </summary>
+        public bool TryDetachForSteal(int index, out PlantAgent agent, out PlantType type)
+        {
+            agent = null;
+            type = default;
+            if (index < 0 || index >= _slots.Length) return false;
+            ref var s = ref _slots[index];
+            if (!s.Active || s.Agent == null) return false;
+            if (!IsStealablePlant(s.Type)) return false;
+
+            agent = s.Agent;
+            type = s.Type;
+            DespawnSoil(ref s);
+            s.Active = false;
+            s.State = PlantState.Dead;
+            s.Agent = null;
+            agent.Index = -1;
+            agent.Alive = false;
+            _active.Remove(index);
+            _free.Push(index);
+
+            // 清掉其它植物对它的瞄准
+            for (int i = 0; i < _active.Count; i++)
+            {
+                int j = _active[i];
+                if (_slots[j].AimTargetIndex == index)
+                    _slots[j].AimTargetIndex = -1;
+            }
+            return true;
         }
 
         public void ApplyDamage(int index, float damage, int attackerZombie = -1)
@@ -1034,7 +1166,7 @@ namespace Game.Plant
                 if (s.Agent != null)
                     s.Agent.transform.position = new Vector3(s.Pos.x, s.Pos.y, 0f);
                 if (s.Soil != null)
-                    s.Soil.transform.position = new Vector3(s.Pos.x, s.Pos.y + 1f, 0f);
+                    s.Soil.transform.position = SoilWorldPos(ref s);
                 n++;
             }
             return n;
@@ -1072,10 +1204,15 @@ namespace Game.Plant
         {
             if (_slots == null) return;
             ResolvePlayer();
-            if (Input.GetKeyDown(SitKey))
-                SetNearbyShooterPose(PlantPose.Sit);
-            if (Input.GetKeyDown(StandKey))
-                SetNearbyShooterPose(PlantPose.Stand);
+            // 有框选时由 PlantBoxSelect 处理 Q/E；否则仍切换附近射手
+            bool boxSelecting = PlantBoxSelect.Instance != null && PlantBoxSelect.Instance.HasSelection;
+            if (!boxSelecting)
+            {
+                if (Input.GetKeyDown(SitKey))
+                    SetNearbyShooterPose(PlantPose.Sit);
+                if (Input.GetKeyDown(StandKey))
+                    SetNearbyShooterPose(PlantPose.Stand);
+            }
 
             float dt = Time.deltaTime;
             Vector2 playerPos = Player != null ? (Vector2)Player.position : Vector2.zero;
@@ -1136,8 +1273,9 @@ namespace Game.Plant
 
                 if (s.Soil != null)
                 {
-                    s.Soil.transform.position = new Vector3(s.Pos.x, s.Pos.y + 1f, 0f);
-                    s.Soil.Tick(dt, s.Pos.y + 1f);
+                    var soilPos = SoilWorldPos(ref s);
+                    s.Soil.transform.position = soilPos;
+                    s.Soil.Tick(dt, soilPos.y);
                 }
 
                 float fps = FpsFor(tune, s.State);
@@ -1778,17 +1916,17 @@ namespace Game.Plant
 
         void TickSun(ref Slot s, int selfIdx, PlantTune tune, Vector2 playerPos, float dt)
         {
-            s.Pose = PlantPose.Sit;
-            s.Follow = true;
             s.HasTaunt = false;
+            // 站立跟随，坐下种地（仍用待机帧 + 土堆）
+            s.Follow = s.Pose == PlantPose.Stand;
 
             // 始终面朝玩家
             Vector2 toPlayer = playerPos - s.Pos;
             if (toPlayer.sqrMagnitude > 0.01f)
                 s.Dir = DirIndex(toPlayer);
 
-            // 跟随移动（表现仍用待机帧）
-            if (Player != null && !s.Healing)
+            // 仅站立时跟随（表现仍用待机帧）
+            if (Player != null && s.Pose == PlantPose.Stand && s.Follow && !s.Healing)
                 ApplyCrowdFollow(ref s, selfIdx, tune, playerPos, faceMoveDir: false);
             else
                 s.Vel = Vector2.zero;
@@ -1837,7 +1975,7 @@ namespace Game.Plant
                 int idx = _active[i];
                 ref var s = ref _slots[idx];
                 if (!s.Active) continue;
-                if (s.Type != PlantType.PeaShooter && s.Type != PlantType.IcePeaShooter) continue;
+                if (!CanTogglePose(s.Type)) continue;
                 if (s.State == PlantState.Appear) continue;
                 if (s.Pose == pose) continue;
                 if (s.Pos.x < min.x || s.Pos.x > max.x || s.Pos.y < min.y || s.Pos.y > max.y) continue;
@@ -1847,7 +1985,7 @@ namespace Game.Plant
             if (_toggleBuffer.Count == 0) return;
             PlaySfx(SfxPoseToggle);
             for (int i = 0; i < _toggleBuffer.Count; i++)
-                SetShooterPose(_toggleBuffer[i], pose);
+                SetPlantPose(_toggleBuffer[i], pose);
         }
 
         void GetViewBounds(out Vector2 min, out Vector2 max, float pad)
@@ -1881,7 +2019,7 @@ namespace Game.Plant
             }
         }
 
-        void SetShooterPose(int index, PlantPose pose)
+        void SetPlantPose(int index, PlantPose pose)
         {
             ref var s = ref _slots[index];
             if (!s.Active) return;
@@ -1903,11 +2041,18 @@ namespace Game.Plant
             }
         }
 
+        Vector3 SoilWorldPos(ref Slot s)
+        {
+            var tune = GetTune(s.Type);
+            Vector2 o = tune != null ? tune.SoilOffset : new Vector2(0f, 1f);
+            return new Vector3(s.Pos.x + o.x, s.Pos.y + o.y, 0f);
+        }
+
         void EnsureSoil(ref Slot s)
         {
             if (s.Soil != null) return;
             if (PrefabSoil == null) return;
-            var go = SimplePool.Spawn(PrefabSoil, new Vector3(s.Pos.x, s.Pos.y + 1f, 0f), Quaternion.identity);
+            var go = SimplePool.Spawn(PrefabSoil, SoilWorldPos(ref s), Quaternion.identity);
             var soil = go.GetComponent<PlantSoilVisual>();
             if (soil == null) soil = go.AddComponent<PlantSoilVisual>();
             if (soil.Renderer == null) soil.Renderer = go.GetComponentInChildren<SpriteRenderer>();

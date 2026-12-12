@@ -72,6 +72,10 @@ namespace Game.Plant
         [Tooltip("每次掉落增加的阳光")]
         public int SunProduceAmount = 25;
 
+        [Header("土堆（坐下时相对植物的偏移）")]
+        [Tooltip("土堆世界坐标 = 植物位置 + SoilOffset；默认 (0,1)")]
+        public Vector2 SoilOffset = new Vector2(0f, 1f);
+
         [Header("动画帧率")]
         public float IdleAnimFps = 10f;
         public float MoveAnimFps = 12f;

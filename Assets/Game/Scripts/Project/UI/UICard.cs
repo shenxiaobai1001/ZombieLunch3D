@@ -83,6 +83,24 @@ namespace Game.UI
                 Plants = DefaultPlants();
             IsOpen = false;
             SetCardsVisible(false);
+            // 种植改走 UINack，环形选单默认关闭
+            enabled = false;
+        }
+
+        /// <summary>彻底停用右键长按环形选卡。</summary>
+        public static void DisableRingUi()
+        {
+            IsOpen = false;
+            var all = Object.FindObjectsOfType<UICard>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] == null) continue;
+                all[i].ForceClose();
+                all[i].enabled = false;
+                if (all[i].gameObject != null)
+                    all[i].gameObject.SetActive(false);
+            }
+            Instance = null;
         }
 
         void OnDestroy()
@@ -93,48 +111,9 @@ namespace Game.UI
 
         public static UICard Ensure()
         {
-            if (Instance != null) return Instance;
-            var existing = FindObjectOfType<UICard>(true);
-            if (existing != null)
-            {
-                Instance = existing;
-                return existing;
-            }
-
-            GameObject prefab = null;
-            try { prefab = Loaded.Load<GameObject>("UI/UICard"); } catch { /* ignore */ }
-#if UNITY_EDITOR
-            if (prefab == null)
-                prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
-                    "Assets/Game/Resources_moved/Prefabs/UI/UICard.prefab");
-#endif
-            var canvas = FindObjectOfType<Canvas>();
-            if (canvas == null)
-            {
-                var canvasGo = new GameObject("Canvas");
-                canvas = canvasGo.AddComponent<Canvas>();
-                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                canvasGo.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-                canvasGo.AddComponent<GraphicRaycaster>();
-            }
-
-            if (prefab != null)
-            {
-                var inst = Object.Instantiate(prefab, canvas.transform, false);
-                inst.name = "UICard";
-                var ui = inst.GetComponent<UICard>() ?? inst.AddComponent<UICard>();
-                Instance = ui;
-                return ui;
-            }
-
-            var go = new GameObject("UICard", typeof(RectTransform));
-            go.transform.SetParent(canvas.transform, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = Vector2.zero;
-            var created = go.AddComponent<UICard>();
-            created.CardPrefab = created.LoadCardPrefab();
-            return created;
+            // 已迁移到 UINack，不再创建环形选卡
+            DisableRingUi();
+            return null;
         }
 
         static List<PlantType> DefaultPlants()
@@ -207,9 +186,13 @@ namespace Game.UI
             float now = Time.unscaledTime;
             float openHold = Mathf.Max(0.05f, OpenHoldSeconds);
 
-            // Escape 清除当前选中，之后可再按住唤起选单换植物
+            // Escape：设置面板打开时交给设置；否则清除植物选中
             if (Input.GetKeyDown(KeyCode.Escape) && !IsOpen)
+            {
+                if (UIGameSettings.Instance != null && UIGameSettings.Instance.IsOpen)
+                    return;
                 _hasSelection = false;
+            }
 
             if (Input.GetMouseButtonDown(1))
             {
@@ -523,20 +506,7 @@ namespace Game.UI
             if (Cache.TryGetValue(type, out var sp) && sp != null) return sp;
             string path = PathFor(type);
 
-            if (YooUpdateManager.MainPackage != null)
-            {
-                try
-                {
-                    var handle = YooUpdateManager.MainPackage.LoadAssetSync<Sprite>(path);
-                    if (handle != null && handle.AssetObject is Sprite s)
-                    {
-                        Cache[type] = s;
-                        return s;
-                    }
-                }
-                catch { /* ignore */ }
-            }
-
+            // Model 下图标不在 Yoo 包内，禁止用 Assets/... 直打 Yoo（会刷 Failed to load asset）
 #if UNITY_EDITOR
             sp = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(path);
             if (sp == null)
@@ -545,8 +515,40 @@ namespace Game.UI
                 if (tex != null)
                     sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
             }
-            if (sp != null) Cache[type] = sp;
+            if (sp != null)
+            {
+                Cache[type] = sp;
+                return sp;
+            }
 #endif
+
+            // 运行时仅尝试已进包的合法地址
+            if (YooUpdateManager.MainPackage != null)
+            {
+                string file = System.IO.Path.GetFileNameWithoutExtension(path);
+                string[] candidates =
+                {
+                    $"Assets/Game/Resources_moved/Textures/UI/Plant/{file}",
+                    $"UI/Plant/{file}",
+                };
+                for (int i = 0; i < candidates.Length; i++)
+                {
+                    string loc = candidates[i];
+                    try
+                    {
+                        if (!YooUpdateManager.MainPackage.CheckLocationValid(loc))
+                            continue;
+                        var handle = YooUpdateManager.MainPackage.LoadAssetSync<Sprite>(loc);
+                        if (handle != null && handle.AssetObject is Sprite s)
+                        {
+                            Cache[type] = s;
+                            return s;
+                        }
+                    }
+                    catch { /* ignore */ }
+                }
+            }
+
             return sp;
         }
 

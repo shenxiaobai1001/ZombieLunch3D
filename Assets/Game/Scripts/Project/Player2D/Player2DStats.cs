@@ -41,6 +41,8 @@ namespace Game.Player2D
 
         [Header("死亡")]
         public float RestartDelay = 0.8f;
+        [Tooltip("Loaded 音效键：Assets/Game/Resources_moved/Media/ 下相对路径")]
+        public string SfxDeath = "Game/玩家死亡";
 
         bool _dead;
         bool _restarting;
@@ -65,11 +67,12 @@ namespace Game.Player2D
         void Awake()
         {
             Instance = this;
-            Hp = Mathf.Clamp(Hp, 0f, MaxHp);
-            Food = Mathf.Clamp(Food, 0f, MaxFood);
-            Ammo = Mathf.Max(0, Ammo);
+            Hp = Mathf.Max(0f, Hp);
+            Food = Mathf.Max(0f, Food);
             Gasoline = Mathf.Max(0f, Gasoline);
-            Sun = Mathf.Clamp(Sun, 0, MaxSun);
+            // 开局阳光/弹药：优先用设置面板持久化的初始值
+            Ammo = Mathf.Max(0, Game.UI.GameSettingsStore.GetStartAmmo(Ammo));
+            Sun = Mathf.Clamp(Game.UI.GameSettingsStore.GetStartSun(Sun), 0, MaxSun);
             _dead = false;
         }
 
@@ -119,10 +122,23 @@ namespace Game.Player2D
                 Kill();
         }
 
+        /// <summary>僵尸对玩家伤害（统一 ×3）。</summary>
+        public void TakeZombieDamage(float amount)
+        {
+            TakeDamage(amount * 3f);
+        }
+
+        /// <summary>僵王冰/火球：固定扣除血量上限的 1/3。</summary>
+        public void TakeBossBallHit()
+        {
+            TakeDamage(MaxHp / 3f);
+        }
+
         public void Heal(float amount)
         {
             if (_dead || amount <= 0f) return;
-            float next = Mathf.Min(MaxHp, Hp + amount);
+            // 血量不设上限（UI 显示数字）
+            float next = Mathf.Max(0f, Hp + amount);
             if (Mathf.Abs(next - Hp) < 0.0001f) return;
             Hp = next;
             Changed?.Invoke();
@@ -146,14 +162,15 @@ namespace Game.Player2D
 
         public void SetFood(float value)
         {
-            Food = Mathf.Clamp(value, 0f, MaxFood);
+            Food = Mathf.Max(0f, value);
             Changed?.Invoke();
         }
 
         public void AddFood(float amount)
         {
             if (amount == 0f) return;
-            Food = Mathf.Clamp(Food + amount, 0f, MaxFood);
+            // 食物不设上限（UI 显示数字）
+            Food = Mathf.Max(0f, Food + amount);
             Changed?.Invoke();
         }
 
@@ -195,6 +212,9 @@ namespace Game.Player2D
             _dead = true;
             Died?.Invoke();
             Changed?.Invoke();
+
+            if (!string.IsNullOrEmpty(SfxDeath))
+                Sound.PlaySound(SfxDeath, show_warn_log: false);
 
             var body = GetComponent<Rigidbody2D>();
             if (body != null) body.velocity = Vector2.zero;

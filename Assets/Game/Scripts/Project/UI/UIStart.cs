@@ -95,7 +95,9 @@ namespace Game.UI
 
         void OnClickSettings()
         {
-            Debug.Log("[UIStart] 设置面板尚未制作");
+            var panel = UIGameSettings.Ensure();
+            if (panel != null) panel.Open();
+            else Debug.LogWarning("[UIStart] 缺少 UI/UIGameSettings 预制体");
         }
 
         void OnClickExit()
@@ -115,16 +117,12 @@ namespace Game.UI
             Debug.Log("[UIStart] 进入 Main");
 
             var curtains = SceneCurtainTransition.Ensure(startClosed: false);
-            // 先播合拢动画，合上后再开始加载 Main（不要瞬间 Snap 成黑屏）
+            // 先播合拢动画；合上后的加载/关提示/拉开改由 DDOL 黑幕跑，避免 Start 场景销毁打断
             if (curtains != null)
                 yield return curtains.PlayClose();
 
-            yield return YooUpdateManager.OnStartLoadMainScene();
-
-            // 加载完成后拉开
-            if (curtains != null)
-                yield return curtains.PlayOpen();
-
+            SceneCurtainTransition.StartLoadMainAfterClosed();
+            // 此后本协程可能随 Start 场景销毁，不再在这里继续
             _loading = false;
         }
     }

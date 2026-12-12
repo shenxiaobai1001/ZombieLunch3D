@@ -1,4 +1,5 @@
 using System.Collections;
+using Game.Scripts.Main;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,6 +8,7 @@ namespace Game.UI
     /// <summary>
     /// 四块黑幕开合过场（DontDestroyOnLoad）。
     /// Start 入场：合拢 → 向四向拉开；进 Main：合拢遮住 → 加载完再拉开。
+    /// 进主场景的加载收尾必须跑在本对象上，避免 Start 场景销毁打断协程。
     /// </summary>
     public sealed class SceneCurtainTransition : MonoBehaviour
     {
@@ -26,6 +28,7 @@ namespace Game.UI
         bool _built;
         bool _closed;
         bool _busy;
+        bool _loadingMain;
 
         public bool IsClosed => _closed;
         public bool IsBusy => _busy;
@@ -210,6 +213,38 @@ namespace Game.UI
             SetCurtainByAnchorShift(1f);
             _closed = false;
             if (_group != null) _group.blocksRaycasts = false;
+        }
+
+        /// <summary>
+        /// 黑幕已合上后调用：显示「加载中」→ 加载 Main → 关闭加载提示 → 拉开黑幕。
+        /// 必须由本 DDOL 对象跑协程，不能挂在 Start 场景的 UIStart 上。
+        /// </summary>
+        public static void StartLoadMainAfterClosed()
+        {
+            var ui = Ensure(startClosed: false);
+            if (ui == null) return;
+            if (ui._loadingMain) return;
+            ui.StartCoroutine(ui.CoLoadMainAfterClosed());
+        }
+
+        IEnumerator CoLoadMainAfterClosed()
+        {
+            _loadingMain = true;
+
+            var loading = UIGameHit.EnsureForLoading();
+            if (loading != null)
+                loading.PlayLoading("加载中");
+
+            yield return YooUpdateManager.OnStartLoadMainScene();
+
+            // 等主场景首帧，避免 Instance 被新 UI 顶掉后关错对象
+            yield return null;
+            UIGameHit.HideLoading();
+
+            yield return PlayOpen();
+            // 进入游戏后播背景 BGM（循环）
+            Sound.PlayMusic("Game/背景bgm", show_warn_log: false, loop: true);
+            _loadingMain = false;
         }
     }
 }

@@ -63,6 +63,12 @@ namespace Game.Zombie
         public Sprite SampleLeg(ZombieState state, int dir, float time01)
         {
             if (!HasLegs) return null;
+            // 攻击时下半身定格，避免上半身慢放时腿还在狂跑走路循环
+            if (state == ZombieState.Attack || state == ZombieState.Attack2)
+            {
+                var idle = PickLeg(ZombieState.Idle, dir);
+                return Sample(idle, 0f, loop: false);
+            }
             var clip = PickLeg(state, dir);
             return Sample(clip, time01, loop: true);
         }

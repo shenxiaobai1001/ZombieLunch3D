@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Game.Plant
 {
     /// <summary>
-    /// 向日葵掉落的小太阳：弹出 → 落地 → 静止 1 秒 → 飞向 SunState/icon 并加阳光。
+    /// 向日葵掉落的小太阳：弹出 → 落地 → 静止 1 秒 → 飞向 UINack/tx_price 并加阳光。
     /// </summary>
     public sealed class PlantSunPickup : MonoBehaviour
     {
@@ -158,8 +158,13 @@ namespace Game.Plant
 
         static Vector3 ResolveUiWorldTarget(Vector3 fallback)
         {
-            if (UIPlayerState.Instance != null &&
-                UIPlayerState.Instance.TryGetSunIconScreenPos(out var screen))
+            Vector3 screen = default;
+            bool ok = false;
+            if (UINack.Instance != null)
+                ok = UINack.Instance.TryGetSunTargetScreenPos(out screen);
+            if (!ok && UIPlayerState.Instance != null)
+                ok = UIPlayerState.Instance.TryGetSunIconScreenPos(out screen);
+            if (ok)
             {
                 var cam = Camera.main;
                 if (cam != null)

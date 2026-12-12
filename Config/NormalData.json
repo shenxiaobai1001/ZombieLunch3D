@@ -95,6 +95,22 @@
             "Tip": "",
             "Count": 1,
             "Delay": 0.0
+        },
+        {
+            "CallName": "随机轰炸",
+            "Type": "礼物",
+            "Message": "",
+            "Tip": "",
+            "Count": 1,
+            "Delay": 0.0
+        },
+        {
+            "CallName": "偷偷僵尸",
+            "Type": "礼物",
+            "Message": "",
+            "Tip": "",
+            "Count": 1,
+            "Delay": 0.0
         }
     ]
 }
